@@ -20,4 +20,4 @@
 
 ## Flutter / Android APK
 The Flutter version lives in `flutter_app/`. The `Build APK` GitHub Actions workflow builds it:
-open the **Actions** tab → latest run → download the `nutrisnap-apk` artifact → install `app-release.apk` on an Android phone.
+open the **Actions** tab → latest run → download the `nutrisnap-apk` artifact → install `app-debug.apk` on an Android phone.
