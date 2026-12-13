@@ -17,3 +17,7 @@
 > 注意：Key 只存在本機瀏覽器，正式上線建議改由後端代理呼叫 API。
 
 > 營養數值為 AI 估算，僅供參考，非醫療建議。
+
+## Flutter / Android APK
+The Flutter version lives in `flutter_app/`. The `Build APK` GitHub Actions workflow builds it:
+open the **Actions** tab → latest run → download the `nutrisnap-apk` artifact → install `app-debug.apk` on an Android phone.
