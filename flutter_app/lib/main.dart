@@ -23,9 +23,9 @@ class NutriSnapApp extends StatelessWidget {
 }
 
 final demos = <Map<String, dynamic>>[
-  {'name': '雞腿便當', 'items': ['滷雞腿', '白飯', '炒青菜', '滷蛋'], 'kcal': 820, 'protein': 38, 'carbs': 98, 'fat': 28, 'fiber': 4, 'note': '碳水與油脂偏高，蔬菜偏少。'},
-  {'name': '鮭魚沙拉', 'items': ['烤鮭魚', '生菜', '番茄', '酪梨'], 'kcal': 480, 'protein': 31, 'carbs': 16, 'fat': 32, 'fiber': 9, 'note': '蛋白質與好油脂充足，纖維佳。'},
-  {'name': '牛肉麵', 'items': ['牛腱', '麵條', '青菜', '湯'], 'kcal': 700, 'protein': 32, 'carbs': 92, 'fat': 22, 'fiber': 5, 'note': '湯頭鈉含量可能偏高。'},
+  {'name': 'Chicken Drumstick Bento', 'items': ['braised chicken leg', 'white rice', 'stir-fried greens', 'braised egg'], 'kcal': 820, 'protein': 38, 'carbs': 98, 'fat': 28, 'fiber': 4, 'note': 'High in carbs and fat, light on vegetables.'},
+  {'name': 'Salmon Salad', 'items': ['grilled salmon', 'lettuce', 'tomato', 'avocado'], 'kcal': 480, 'protein': 31, 'carbs': 16, 'fat': 32, 'fiber': 9, 'note': 'Plenty of protein and healthy fats; good fiber.'},
+  {'name': 'Beef Noodle Soup', 'items': ['beef shank', 'noodles', 'greens', 'broth'], 'kcal': 700, 'protein': 32, 'carbs': 92, 'fat': 22, 'fiber': 5, 'note': 'Broth may be high in sodium.'},
 ];
 
 String dayKey(DateTime d) =>
@@ -47,7 +47,7 @@ class _HomeState extends State<Home> {
   File? picked;
   Map<String, dynamic>? current;
   double scale = 1;
-  String meal = '午餐';
+  String meal = 'Lunch';
   bool busy = false;
   String status = '';
 
@@ -92,18 +92,18 @@ class _HomeState extends State<Home> {
 
   Future<void> analyze() async {
     if (apiKey.isEmpty) {
-      setState(() => status = '請先到設定填入 API Key，或按「試用範例」');
+      setState(() => status = 'Add your API key in Settings, or tap "Try demo"');
       return;
     }
     setState(() {
       busy = true;
-      status = '分析中…';
+      status = 'Analyzing…';
     });
     try {
       final b64 = base64Encode(await picked!.readAsBytes());
-      const prompt = '你是營養師。分析這張食物照片，估計「一份」的營養。只輸出 JSON，不要其他文字：'
-          '{"name":"料理名稱(繁體中文)","items":["食材1"],"kcal":數字,"protein":克,"carbs":克,"fat":克,"fiber":克,"note":"一句話營養評語(繁體中文)"}'
-          '若照片不是食物，回傳 {"error":"不是食物"}。';
+      const prompt = 'You are a nutritionist. Analyze this food photo and estimate the nutrition of ONE serving. Output JSON only, no other text: '
+          '{"name":"dish name (English)","items":["ingredient1"],"kcal":number,"protein":grams,"carbs":grams,"fat":grams,"fiber":grams,"note":"one-sentence nutrition comment (English)"}'
+          'If the photo is not food, return {"error":"Not food"}.';
       final r = await http.post(
         Uri.parse('https://api.anthropic.com/v1/messages'),
         headers: {'content-type': 'application/json', 'x-api-key': apiKey, 'anthropic-version': '2023-06-01'},
@@ -121,16 +121,16 @@ class _HomeState extends State<Home> {
           ],
         }),
       );
-      if (r.statusCode != 200) throw 'API 錯誤 ${r.statusCode}';
+      if (r.statusCode != 200) throw 'API error ${r.statusCode}';
       final text = (jsonDecode(utf8.decode(r.bodyBytes))['content'] as List).map((b) => b['text'] ?? '').join();
       final m = RegExp(r'\{[\s\S]*\}').firstMatch(text);
-      if (m == null) throw '無法解析回應';
+      if (m == null) throw 'Could not parse response';
       final j = jsonDecode(m.group(0)!) as Map<String, dynamic>;
       if (j['error'] != null) throw j['error'];
       setState(() {
         current = j;
         scale = 1;
-        status = '完成，可調整份量後加入紀錄';
+        status = 'Done. Adjust the portion, then add to your log';
       });
     } catch (e) {
       setState(() => status = '$e');
@@ -143,7 +143,7 @@ class _HomeState extends State<Home> {
         picked = null;
         current = (demos..shuffle()).first;
         scale = 1;
-        status = '示範模式：以下為範例資料';
+        status = 'Demo mode: sample data below';
       });
 
   void addEntry() {
@@ -162,17 +162,17 @@ class _HomeState extends State<Home> {
       (log[dayKey(DateTime.now())] ??= []).add(e);
       current = null;
       picked = null;
-      status = '已加入今日紀錄 ✅';
+      status = 'Added to today\'s log ✅';
     });
     save();
   }
 
   (int?, List<String>) balance(Map<String, double> t) {
-    if (t['kcal']! == 0) return (null, ['先記錄第一餐吧！']);
+    if (t['kcal']! == 0) return (null, ['Log your first meal to get started!']);
     final e = {'p': t['protein']! * 4, 'c': t['carbs']! * 4, 'f': t['fat']! * 9};
     final sum = e.values.fold(0.0, (a, b) => a + b);
     final range = {'p': [15.0, 25.0], 'c': [45.0, 60.0], 'f': [20.0, 35.0]};
-    const names = {'p': '蛋白質', 'c': '碳水', 'f': '脂肪'};
+    const names = {'p': 'Protein', 'c': 'Carbs', 'f': 'Fat'};
     double score = 100;
     final tips = <String>[];
     for (final k in ['p', 'c', 'f']) {
@@ -180,18 +180,18 @@ class _HomeState extends State<Home> {
       final lo = range[k]![0], hi = range[k]![1];
       final off = pct < lo ? lo - pct : (pct > hi ? pct - hi : 0.0);
       score -= off * 1.2;
-      if (off > 0) tips.add('${names[k]}佔 ${pct.round()}%，${pct < lo ? '偏低' : '偏高'}（建議 ${lo.round()}-${hi.round()}%）');
+      if (off > 0) tips.add('${names[k]} is ${pct.round()}% of calories, ${pct < lo ? 'low' : 'high'} (aim for ${lo.round()}-${hi.round()}%)');
     }
     if (t['fiber']! < fiberGoal * 0.6) {
       score -= 10;
-      tips.add('纖維僅 ${t['fiber']!.round()}g，多吃蔬菜、全穀');
+      tips.add('Only ${t['fiber']!.round()}g fiber; eat more vegetables and whole grains');
     }
     final r = t['kcal']! / goal;
     if (r > 1.1) {
       score -= ((r - 1.1) * 50).clamp(0, 20).toDouble();
-      tips.add('熱量已超過目標');
+      tips.add('Calories are over your goal');
     }
-    if (tips.isEmpty) tips.add('目前很均衡，繼續保持 👍');
+    if (tips.isEmpty) tips.add('Well balanced so far, keep it up 👍');
     return (score.clamp(0, 100).round(), tips);
   }
 
@@ -201,14 +201,14 @@ class _HomeState extends State<Home> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
-        title: const Text('設定'),
+        title: const Text('Settings'),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(controller: kc, obscureText: true, decoration: const InputDecoration(labelText: 'Anthropic API Key（只存在本機）')),
-          TextField(controller: gc, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: '每日熱量目標 (kcal)')),
+          TextField(controller: kc, obscureText: true, decoration: const InputDecoration(labelText: 'Anthropic API key (stored on this device only)')),
+          TextField(controller: gc, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Daily calorie goal (kcal)')),
         ]),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('取消')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('儲存')),
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Save')),
         ],
       ),
     );
@@ -241,7 +241,7 @@ class _HomeState extends State<Home> {
       ),
       body: ListView(padding: const EdgeInsets.all(12), children: [
         card([
-          const Text('今日營養', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+          const Text('Today\'s nutrition', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
           const SizedBox(height: 8),
           Text.rich(TextSpan(children: [
             TextSpan(text: '${t['kcal']!.round()}', style: const TextStyle(fontSize: 34, fontWeight: FontWeight.bold)),
@@ -249,10 +249,10 @@ class _HomeState extends State<Home> {
           ])),
           bar(t['kcal']! / goal, t['kcal']! > goal ? Colors.red : green),
           const SizedBox(height: 12),
-          macro('蛋白質', t['protein']!, goals['protein']!, Colors.red),
-          macro('碳水', t['carbs']!, goals['carbs']!, Colors.amber),
-          macro('脂肪', t['fat']!, goals['fat']!, Colors.blue),
-          macro('纖維', t['fiber']!, goals['fiber']!, Colors.purple),
+          macro('Protein', t['protein']!, goals['protein']!, Colors.red),
+          macro('Carbs', t['carbs']!, goals['carbs']!, Colors.amber),
+          macro('Fat', t['fat']!, goals['fat']!, Colors.blue),
+          macro('Fiber', t['fiber']!, goals['fiber']!, Colors.purple),
           const Divider(height: 24),
           Row(children: [
             CircleAvatar(
@@ -263,34 +263,34 @@ class _HomeState extends State<Home> {
             const SizedBox(width: 14),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('營養均衡分數', style: TextStyle(fontWeight: FontWeight.bold)),
+                const Text('Balance score', style: TextStyle(fontWeight: FontWeight.bold)),
                 for (final s in tips) Text('• $s', style: const TextStyle(color: Colors.grey, fontSize: 13)),
               ]),
             ),
           ]),
         ]),
         card([
-          const Text('拍照分析', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+          const Text('Analyze a photo', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
           const SizedBox(height: 8),
           if (picked != null) ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.file(picked!, height: 220, width: double.infinity, fit: BoxFit.cover)),
           Wrap(spacing: 8, children: [
-            OutlinedButton.icon(onPressed: () => pick(ImageSource.camera), icon: const Icon(Icons.photo_camera), label: const Text('拍照')),
-            OutlinedButton.icon(onPressed: () => pick(ImageSource.gallery), icon: const Icon(Icons.photo_library), label: const Text('相簿')),
-            TextButton(onPressed: demo, child: const Text('試用範例')),
+            OutlinedButton.icon(onPressed: () => pick(ImageSource.camera), icon: const Icon(Icons.photo_camera), label: const Text('Camera')),
+            OutlinedButton.icon(onPressed: () => pick(ImageSource.gallery), icon: const Icon(Icons.photo_library), label: const Text('Gallery')),
+            TextButton(onPressed: demo, child: const Text('Try demo')),
           ]),
           const SizedBox(height: 8),
-          FilledButton(onPressed: picked == null || busy ? null : analyze, child: const Text('分析這張照片')),
+          FilledButton(onPressed: picked == null || busy ? null : analyze, child: const Text('Analyze photo')),
           if (status.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(status, style: const TextStyle(color: Colors.grey))),
           if (current != null) ...resultView(),
         ]),
         card([
-          const Text('今天吃了什麼', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
-          if (todayEntries.isEmpty) const Padding(padding: EdgeInsets.all(12), child: Center(child: Text('還沒有紀錄', style: TextStyle(color: Colors.grey)))),
+          const Text('What I ate today', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+          if (todayEntries.isEmpty) const Padding(padding: EdgeInsets.all(12), child: Center(child: Text('No entries yet', style: TextStyle(color: Colors.grey)))),
           for (final e in todayEntries)
             ListTile(
               contentPadding: EdgeInsets.zero,
-              title: Text('${e['meal']}｜${e['name']}'),
-              subtitle: Text('${e['kcal']} kcal · 蛋白 ${e['protein']}g · 碳水 ${e['carbs']}g · 脂 ${e['fat']}g'),
+              title: Text('${e['meal']} | ${e['name']}'),
+              subtitle: Text('${e['kcal']} kcal · P ${e['protein']}g · C ${e['carbs']}g · F ${e['fat']}g'),
               trailing: IconButton(
                 icon: const Icon(Icons.close, color: Colors.red),
                 onPressed: () {
@@ -301,7 +301,7 @@ class _HomeState extends State<Home> {
             ),
         ]),
         card([
-          const Text('近 7 天熱量', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+          const Text('Last 7 days (kcal)', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
           const SizedBox(height: 12),
           weekChart(),
         ]),
@@ -316,23 +316,23 @@ class _HomeState extends State<Home> {
       const Divider(height: 24),
       Text(c['name'], style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
       Row(children: [
-        const Text('份量 '),
+        const Text('Servings '),
         IconButton(onPressed: () => setState(() => scale = (scale - 0.25).clamp(0.25, 5.0).toDouble()), icon: const Icon(Icons.remove_circle_outline)),
         Text('$scale'),
         IconButton(onPressed: () => setState(() => scale = (scale + 0.25).clamp(0.25, 5.0).toDouble()), icon: const Icon(Icons.add_circle_outline)),
         const Spacer(),
         DropdownButton<String>(
           value: meal,
-          items: ['早餐', '午餐', '晚餐', '點心'].map((m) => DropdownMenuItem(value: m, child: Text(m))).toList(),
+          items: ['Breakfast', 'Lunch', 'Dinner', 'Snack'].map((m) => DropdownMenuItem(value: m, child: Text(m))).toList(),
           onChanged: (v) => setState(() => meal = v!),
         ),
       ]),
-      Text('熱量 ${(n(c['kcal']) * s).round()} kcal　蛋白質 ${(n(c['protein']) * s).toStringAsFixed(1)} g\n'
-          '碳水 ${(n(c['carbs']) * s).toStringAsFixed(1)} g　脂肪 ${(n(c['fat']) * s).toStringAsFixed(1)} g　纖維 ${(n(c['fiber']) * s).toStringAsFixed(1)} g'),
+      Text('Calories ${(n(c['kcal']) * s).round()} kcal   Protein ${(n(c['protein']) * s).toStringAsFixed(1)} g\n'
+          'Carbs ${(n(c['carbs']) * s).toStringAsFixed(1)} g   Fat ${(n(c['fat']) * s).toStringAsFixed(1)} g   Fiber ${(n(c['fiber']) * s).toStringAsFixed(1)} g'),
       const SizedBox(height: 4),
-      Text('${(c['items'] as List?)?.isNotEmpty == true ? '食材：${(c['items'] as List).join('、')}。 ' : ''}${c['note'] ?? ''}', style: const TextStyle(color: Colors.grey, fontSize: 13)),
+      Text('${(c['items'] as List?)?.isNotEmpty == true ? 'Ingredients: ${(c['items'] as List).join(', ')}. ' : ''}${c['note'] ?? ''}', style: const TextStyle(color: Colors.grey, fontSize: 13)),
       const SizedBox(height: 8),
-      FilledButton.icon(onPressed: addEntry, icon: const Icon(Icons.add), label: const Text('加入今日紀錄')),
+      FilledButton.icon(onPressed: addEntry, icon: const Icon(Icons.add), label: const Text('Add to today\'s log')),
     ];
   }
 

@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>吃什麼 NutriSnap｜拍照分析食物與營養紀錄</title>
+<title>NutriSnap | Photo food analysis & nutrition log</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -12,12 +12,12 @@
     <h1>🍽️ NutriSnap</h1>
     <p id="today-label"></p>
   </div>
-  <button id="btn-settings" class="ghost" aria-label="設定">⚙️</button>
+  <button id="btn-settings" class="ghost" aria-label="Settings">⚙️</button>
 </header>
 
 <main>
   <section class="card" id="summary">
-    <h2>今日營養</h2>
+    <h2>Today's nutrition</h2>
     <div class="kcal">
       <div class="kcal-num"><span id="kcal-now">0</span><small> / <span id="kcal-goal">2000</span> kcal</small></div>
       <div class="bar"><i id="kcal-bar"></i></div>
@@ -26,59 +26,59 @@
     <div class="score-row">
       <div class="score" id="score">--</div>
       <div>
-        <strong>營養均衡分數</strong>
+        <strong>Balance score</strong>
         <ul id="tips"></ul>
       </div>
     </div>
   </section>
 
   <section class="card" id="analyze">
-    <h2>拍照分析</h2>
+    <h2>Analyze a photo</h2>
     <label class="drop" id="drop">
       <input type="file" id="file" accept="image/*" capture="environment" hidden>
       <img id="preview" alt="" hidden>
-      <span id="drop-hint">📷 點擊拍照或選擇食物照片</span>
+      <span id="drop-hint">📷 Tap to take or choose a food photo</span>
     </label>
     <div class="row">
-      <button id="btn-analyze" disabled>分析這張照片</button>
-      <button id="btn-demo" class="ghost">試用範例</button>
+      <button id="btn-analyze" disabled>Analyze photo</button>
+      <button id="btn-demo" class="ghost">Try demo</button>
     </div>
     <div id="status" role="status"></div>
     <div id="result" hidden>
       <h3 id="r-name"></h3>
       <div class="row between">
-        <label>份量 <input type="number" id="r-scale" value="1" min="0.25" max="5" step="0.25"> 份</label>
+        <label>Servings <input type="number" id="r-scale" value="1" min="0.25" max="5" step="0.25"></label>
         <select id="r-meal">
-          <option value="早餐">早餐</option><option value="午餐">午餐</option>
-          <option value="晚餐">晚餐</option><option value="點心">點心</option>
+          <option value="Breakfast">Breakfast</option><option value="Lunch">Lunch</option>
+          <option value="Dinner">Dinner</option><option value="Snack">Snack</option>
         </select>
       </div>
       <table id="r-table"></table>
       <p id="r-note" class="note"></p>
-      <button id="btn-add">＋ 加入今日紀錄</button>
+      <button id="btn-add">+ Add to today's log</button>
     </div>
   </section>
 
   <section class="card">
-    <h2>今天吃了什麼</h2>
+    <h2>What I ate today</h2>
     <ul id="meals" class="meals"></ul>
   </section>
 
   <section class="card">
-    <h2>近 7 天熱量</h2>
+    <h2>Last 7 days (kcal)</h2>
     <div id="week" class="week"></div>
   </section>
 </main>
 
 <dialog id="dlg">
   <form method="dialog">
-    <h2>設定</h2>
-    <label>Anthropic API Key（僅存在你的瀏覽器）
+    <h2>Settings</h2>
+    <label>Anthropic API key (stored in your browser only)
       <input type="password" id="s-key" placeholder="sk-ant-...">
     </label>
-    <p class="note">未填 Key 時只能使用「試用範例」。</p>
-    <label>每日熱量目標 (kcal) <input type="number" id="s-kcal" min="800" max="5000" step="50"></label>
-    <div class="row"><button value="save" id="s-save">儲存</button><button value="cancel" class="ghost">取消</button></div>
+    <p class="note">Without a key you can only use "Try demo".</p>
+    <label>Daily calorie goal (kcal) <input type="number" id="s-kcal" min="800" max="5000" step="50"></label>
+    <div class="row"><button value="save" id="s-save">Save</button><button value="cancel" class="ghost">Cancel</button></div>
   </form>
 </dialog>
 

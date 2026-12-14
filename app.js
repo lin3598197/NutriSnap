@@ -7,9 +7,9 @@ const store = {
 const MODEL = "claude-sonnet-5-5";
 const GOALS = { fiber: 25 }; // g/day
 const DEMOS = [
-  { name: "雞腿便當", items: ["滷雞腿", "白飯", "炒青菜", "滷蛋"], kcal: 820, protein: 38, carbs: 98, fat: 28, fiber: 4, note: "碳水與油脂偏高，蔬菜偏少。" },
-  { name: "鮭魚沙拉", items: ["烤鮭魚", "生菜", "番茄", "酪梨"], kcal: 480, protein: 31, carbs: 16, fat: 32, fiber: 9, note: "蛋白質與好油脂充足，纖維佳。" },
-  { name: "牛肉麵", items: ["牛腱", "麵條", "青菜", "湯"], kcal: 700, protein: 32, carbs: 92, fat: 22, fiber: 5, note: "湯頭鈉含量可能偏高。" },
+  { name: "Chicken Drumstick Bento", items: ["braised chicken leg", "white rice", "stir-fried greens", "braised egg"], kcal: 820, protein: 38, carbs: 98, fat: 28, fiber: 4, note: "High in carbs and fat, light on vegetables." },
+  { name: "Salmon Salad", items: ["grilled salmon", "lettuce", "tomato", "avocado"], kcal: 480, protein: 31, carbs: 16, fat: 32, fiber: 9, note: "Plenty of protein and healthy fats; good fiber." },
+  { name: "Beef Noodle Soup", items: ["beef shank", "noodles", "greens", "broth"], kcal: 700, protein: 32, carbs: 92, fat: 22, fiber: 5, note: "Broth may be high in sodium." },
 ];
 
 let current = null; // last analysis (per 1 serving)
@@ -35,9 +35,9 @@ function resize(file, max = 1024) {
 }
 
 async function analyze(dataUrl, key) {
-  const prompt = `你是營養師。分析這張食物照片，估計「一份」的營養。只輸出 JSON，不要其他文字：
-{"name":"料理名稱(繁體中文)","items":["食材1","食材2"],"kcal":數字,"protein":克,"carbs":克,"fat":克,"fiber":克,"note":"一句話營養評語(繁體中文)"}
-若照片不是食物，回傳 {"error":"不是食物"}。`;
+  const prompt = `You are a nutritionist. Analyze this food photo and estimate the nutrition of ONE serving. Output JSON only, no other text:
+{"name":"dish name (English)","items":["ingredient1","ingredient2"],"kcal":number,"protein":grams,"carbs":grams,"fat":grams,"fiber":grams,"note":"one-sentence nutrition comment (English)"}
+If the photo is not food, return {"error":"Not food"}.`;
   const r = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: {
@@ -54,10 +54,10 @@ async function analyze(dataUrl, key) {
       ] }],
     }),
   });
-  if (!r.ok) throw new Error(`API 錯誤 ${r.status}：${(await r.text()).slice(0, 120)}`);
+  if (!r.ok) throw new Error(`API error ${r.status}: ${(await r.text()).slice(0, 120)}`);
   const txt = (await r.json()).content.map((b) => b.text || "").join("");
   const m = txt.match(/\{[\s\S]*\}/);
-  if (!m) throw new Error("無法解析回應");
+  if (!m) throw new Error("Could not parse response");
   const j = JSON.parse(m[0]);
   if (j.error) throw new Error(j.error);
   return j;
@@ -69,7 +69,7 @@ function showResult(a) {
   current = a;
   $("result").hidden = false;
   $("r-name").textContent = a.name;
-  $("r-note").textContent = (a.items?.length ? "食材：" + a.items.join("、") + "。 " : "") + (a.note || "");
+  $("r-note").textContent = (a.items?.length ? "Ingredients: " + a.items.join(", ") + ". " : "") + (a.note || "");
   renderResultTable();
 }
 function scaled(a, k) {
@@ -77,10 +77,10 @@ function scaled(a, k) {
 }
 function renderResultTable() {
   const s = scaled(current, +$("r-scale").value || 1);
-  $("r-table").innerHTML = `<tr><th>營養素</th><th>含量</th></tr>
-    <tr><td>熱量</td><td>${s.kcal} kcal</td></tr><tr><td>蛋白質</td><td>${s.protein} g</td></tr>
-    <tr><td>碳水化合物</td><td>${s.carbs} g</td></tr><tr><td>脂肪</td><td>${s.fat} g</td></tr>
-    <tr><td>膳食纖維</td><td>${s.fiber} g</td></tr>`;
+  $("r-table").innerHTML = `<tr><th>Nutrient</th><th>Amount</th></tr>
+    <tr><td>Calories</td><td>${s.kcal} kcal</td></tr><tr><td>Protein</td><td>${s.protein} g</td></tr>
+    <tr><td>Carbohydrates</td><td>${s.carbs} g</td></tr><tr><td>Fat</td><td>${s.fat} g</td></tr>
+    <tr><td>Fiber</td><td>${s.fiber} g</td></tr>`;
 }
 
 function addEntry() {
@@ -88,7 +88,7 @@ function addEntry() {
   const log = getLog(); const d = today();
   (log[d] ||= []).push({ id: Date.now(), meal: $("r-meal").value, name: current.name, img: imageData ? thumb : null, ...scaled(current, k) });
   store.set("log", log);
-  $("result").hidden = true; setStatus("已加入今日紀錄 ✅");
+  $("result").hidden = true; setStatus("Added to today's log ✅");
   render();
 }
 let thumb = null;
@@ -108,39 +108,39 @@ function totals(entries) {
 
 // Balance score: macro energy split vs ideal, fiber, calories vs goal.
 function balance(t, goal) {
-  if (!t.kcal) return { score: null, tips: ["先記錄第一餐吧！"] };
+  if (!t.kcal) return { score: null, tips: ["Log your first meal to get started!"] };
   const e = { p: t.protein * 4, c: t.carbs * 4, f: t.fat * 9 };
   const sum = e.p + e.c + e.f || 1;
   const pct = { p: e.p / sum * 100, c: e.c / sum * 100, f: e.f / sum * 100 };
   const range = { p: [15, 25], c: [45, 60], f: [20, 35] };
   let score = 100; const tips = [];
-  const name = { p: "蛋白質", c: "碳水", f: "脂肪" };
+  const name = { p: "Protein", c: "Carbs", f: "Fat" };
   for (const k of ["p", "c", "f"]) {
     const [lo, hi] = range[k];
     const off = pct[k] < lo ? lo - pct[k] : pct[k] > hi ? pct[k] - hi : 0;
     score -= off * 1.2;
-    if (off) tips.push(`${name[k]}佔 ${Math.round(pct[k])}%，${pct[k] < lo ? "偏低" : "偏高"}（建議 ${lo}-${hi}%）`);
+    if (off) tips.push(`${name[k]} is ${Math.round(pct[k])}% of calories, ${pct[k] < lo ? "low" : "high"} (aim for ${lo}-${hi}%)`);
   }
-  if (t.fiber < GOALS.fiber * 0.6) { score -= 10; tips.push(`纖維僅 ${t.fiber.toFixed(0)}g，多吃蔬菜、全穀`); }
+  if (t.fiber < GOALS.fiber * 0.6) { score -= 10; tips.push(`Only ${t.fiber.toFixed(0)}g fiber; eat more vegetables and whole grains`); }
   const r = t.kcal / goal;
-  if (r > 1.1) { score -= Math.min(20, (r - 1.1) * 50); tips.push("熱量已超過目標"); }
-  if (!tips.length) tips.push("目前很均衡，繼續保持 👍");
+  if (r > 1.1) { score -= Math.min(20, (r - 1.1) * 50); tips.push("Calories are over your goal"); }
+  if (!tips.length) tips.push("Well balanced so far, keep it up 👍");
   return { score: Math.max(0, Math.round(score)), tips };
 }
 
 function render() {
   const st = getSettings(); const log = getLog(); const entries = log[today()] || [];
   const t = totals(entries);
-  $("today-label").textContent = new Date().toLocaleDateString("zh-TW", { month: "long", day: "numeric", weekday: "long" });
+  $("today-label").textContent = new Date().toLocaleDateString("en-US", { month: "long", day: "numeric", weekday: "long" });
   $("kcal-now").textContent = Math.round(t.kcal); $("kcal-goal").textContent = st.kcal;
   const kb = $("kcal-bar"); kb.style.width = Math.min(100, t.kcal / st.kcal * 100) + "%"; kb.className = t.kcal > st.kcal ? "over" : "";
   const goals = { protein: Math.round(st.kcal * 0.2 / 4), carbs: Math.round(st.kcal * 0.5 / 4), fat: Math.round(st.kcal * 0.3 / 9), fiber: GOALS.fiber };
-  const defs = [["蛋白質", "protein", "--p"], ["碳水", "carbs", "--c"], ["脂肪", "fat", "--f"], ["纖維", "fiber", "--fi"]];
+  const defs = [["Protein", "protein", "--p"], ["Carbs", "carbs", "--c"], ["Fat", "fat", "--f"], ["Fiber", "fiber", "--fi"]];
   $("macros").innerHTML = defs.map(([n, k, c]) => `<div class="m"><span>${n}</span><div class="bar"><i style="width:${Math.min(100, t[k] / goals[k] * 100)}%;background:var(${c})"></i></div><span>${Math.round(t[k])} / ${goals[k]} g</span></div>`).join("");
   const b = balance(t, st.kcal);
   const sc = $("score"); sc.textContent = b.score ?? "--"; sc.className = "score" + (b.score == null ? "" : b.score < 50 ? " low" : b.score < 75 ? " mid" : "");
   $("tips").innerHTML = b.tips.map((x) => `<li>${x}</li>`).join("");
-  $("meals").innerHTML = entries.length ? entries.map((e) => `<li>${e.img ? `<img src="${e.img}" alt="">` : `<img alt="">`}<div class="t"><b>${e.meal}｜${e.name}</b><small>${e.kcal} kcal · 蛋白 ${e.protein}g · 碳水 ${e.carbs}g · 脂 ${e.fat}g</small></div><button data-id="${e.id}" aria-label="刪除">✕</button></li>`).join("") : `<li class="empty">還沒有紀錄</li>`;
+  $("meals").innerHTML = entries.length ? entries.map((e) => `<li>${e.img ? `<img src="${e.img}" alt="">` : `<img alt="">`}<div class="t"><b>${e.meal} | ${e.name}</b><small>${e.kcal} kcal · P ${e.protein}g · C ${e.carbs}g · F ${e.fat}g</small></div><button data-id="${e.id}" aria-label="Delete">✕</button></li>`).join("") : `<li class="empty">No entries yet</li>`;
   const days = [...Array(7)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() - 6 + i); return d; });
   const vals = days.map((d) => Math.round(totals(log[d.toLocaleDateString("sv")] || []).kcal));
   const mx = Math.max(st.kcal, ...vals);
@@ -155,15 +155,15 @@ $("file").addEventListener("change", async (ev) => {
 });
 $("btn-analyze").addEventListener("click", async () => {
   const key = getSettings().key;
-  if (!key) { setStatus("請先在 ⚙️ 設定填入 API Key，或按「試用範例」", true); return; }
-  $("btn-analyze").disabled = true; setStatus("分析中…");
-  try { showResult(await analyze(imageData, key)); setStatus("完成，可調整份量後加入紀錄"); }
+  if (!key) { setStatus("Add your API key in ⚙️ Settings, or tap \"Try demo\"", true); return; }
+  $("btn-analyze").disabled = true; setStatus("Analyzing…");
+  try { showResult(await analyze(imageData, key)); setStatus("Done. Adjust the portion, then add to your log"); }
   catch (e) { setStatus(e.message, true); }
   finally { $("btn-analyze").disabled = false; }
 });
 $("btn-demo").addEventListener("click", () => {
   const d = DEMOS[Math.floor(Math.random() * DEMOS.length)];
-  imageData = null; thumb = null; showResult(d); setStatus("示範模式：以下為範例資料");
+  imageData = null; thumb = null; showResult(d); setStatus("Demo mode: sample data below");
 });
 $("r-scale").addEventListener("input", () => current && renderResultTable());
 $("btn-add").addEventListener("click", addEntry);
