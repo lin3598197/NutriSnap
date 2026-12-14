@@ -4,7 +4,6 @@ const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
   set(k, v) { localStorage.setItem(k, JSON.stringify(v)); },
 };
-const MODEL = "claude-sonnet-5-5";
 const GOALS = { fiber: 25 }; // g/day
 const DEMOS = [
   { name: "Chicken Drumstick Bento", items: ["braised chicken leg", "white rice", "stir-fried greens", "braised egg"], kcal: 820, protein: 38, carbs: 98, fat: 28, fiber: 4, note: "High in carbs and fat, light on vegetables." },
@@ -17,7 +16,7 @@ let imageData = null; // data URL (resized)
 
 const today = () => new Date().toLocaleDateString("sv"); // YYYY-MM-DD
 const getLog = () => store.get("log", {});
-const getSettings = () => ({ key: "", kcal: 2000, ...store.get("settings", {}) });
+const getSettings = () => ({ kcal: 2000, ...store.get("settings", {}) });
 
 function resize(file, max = 1024) {
   return new Promise((res, rej) => {
@@ -34,32 +33,14 @@ function resize(file, max = 1024) {
   });
 }
 
-async function analyze(dataUrl, key) {
-  const prompt = `You are a nutritionist. Analyze this food photo and estimate the nutrition of ONE serving. Output JSON only, no other text:
-{"name":"dish name (English)","items":["ingredient1","ingredient2"],"kcal":number,"protein":grams,"carbs":grams,"fat":grams,"fiber":grams,"note":"one-sentence nutrition comment (English)"}
-If the photo is not food, return {"error":"Not food"}.`;
-  const r = await fetch("https://api.anthropic.com/v1/messages", {
+async function analyze(dataUrl) {
+  const r = await fetch("/api/analyze", {
     method: "POST",
-    headers: {
-      "content-type": "application/json",
-      "x-api-key": key,
-      "anthropic-version": "2023-06-01",
-      "anthropic-dangerous-direct-browser-access": "true",
-    },
-    body: JSON.stringify({
-      model: MODEL, max_tokens: 600,
-      messages: [{ role: "user", content: [
-        { type: "image", source: { type: "base64", media_type: "image/jpeg", data: dataUrl.split(",")[1] } },
-        { type: "text", text: prompt },
-      ] }],
-    }),
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ image: dataUrl.split(",")[1] }),
   });
-  if (!r.ok) throw new Error(`API error ${r.status}: ${(await r.text()).slice(0, 120)}`);
-  const txt = (await r.json()).content.map((b) => b.text || "").join("");
-  const m = txt.match(/\{[\s\S]*\}/);
-  if (!m) throw new Error("Could not parse response");
-  const j = JSON.parse(m[0]);
-  if (j.error) throw new Error(j.error);
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || j.error) throw new Error(j.error || `Request failed (${r.status})`);
   return j;
 }
 
@@ -154,10 +135,8 @@ $("file").addEventListener("change", async (ev) => {
   $("btn-analyze").disabled = false; $("result").hidden = true; setStatus("");
 });
 $("btn-analyze").addEventListener("click", async () => {
-  const key = getSettings().key;
-  if (!key) { setStatus("Add your API key in ⚙️ Settings, or tap \"Try demo\"", true); return; }
   $("btn-analyze").disabled = true; setStatus("Analyzing…");
-  try { showResult(await analyze(imageData, key)); setStatus("Done. Adjust the portion, then add to your log"); }
+  try { showResult(await analyze(imageData)); setStatus("Done. Adjust the portion, then add to your log"); }
   catch (e) { setStatus(e.message, true); }
   finally { $("btn-analyze").disabled = false; }
 });
@@ -171,6 +150,6 @@ $("meals").addEventListener("click", (ev) => {
   const id = ev.target.dataset.id; if (!id) return;
   const log = getLog(); log[today()] = (log[today()] || []).filter((e) => String(e.id) !== id); store.set("log", log); render();
 });
-$("btn-settings").addEventListener("click", () => { const s = getSettings(); $("s-key").value = s.key; $("s-kcal").value = s.kcal; $("dlg").showModal(); });
-$("s-save").addEventListener("click", () => { store.set("settings", { key: $("s-key").value.trim(), kcal: +$("s-kcal").value || 2000 }); setTimeout(render); });
+$("btn-settings").addEventListener("click", () => { const s = getSettings(); $("s-kcal").value = s.kcal; $("dlg").showModal(); });
+$("s-save").addEventListener("click", () => { store.set("settings", { kcal: +$("s-kcal").value || 2000 }); setTimeout(render); });
 render();
