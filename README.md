@@ -43,7 +43,7 @@ If you have an APK from the old GitHub Actions artifacts, save your meal history
 2. Confirm the backup file exists and copy it to a folder on your phone such as Downloads. Keep a copy outside the app.
 3. Uninstall the old debug app, install the Release APK, and select **Import meal backup** below the meal list to restore the file.
 
-Maintainers create a Release by pushing a tag such as `v1.2.1` for a commit on `main`. Set `version` in `flutter_app/pubspec.yaml` to match the tag and use `major × 1,000,000 + minor × 1,000 + patch` as the build number. The workflow tests, signs and verifies the APK before publishing. It uses the existing `ANDROID_SIGNING_KEYSTORE` and `ANDROID_SIGNING_PASSWORD` Actions secrets. Keep a secure backup of the original keystore and its password for future builds.
+Maintainers create a Release by pushing a tag such as `v1.2.2` for a commit on `main`. Set `version` in `flutter_app/pubspec.yaml` to match the tag and use `major × 1,000,000 + minor × 1,000 + patch` as the build number. The workflow tests, signs and verifies the APK before publishing. It uses the existing `ANDROID_SIGNING_KEYSTORE` and `ANDROID_SIGNING_PASSWORD` Actions secrets. Keep a secure backup of the original keystore and its password for future builds.
 
 Run `flutter pub get` and `flutter test` in `flutter_app/` to test the app. For a self-hosted Worker, supply `--dart-define=NUTRISNAP_WORKER_URL=https://your-worker.example.com` at build time. The default build uses the live NutriSnap Worker above.
 

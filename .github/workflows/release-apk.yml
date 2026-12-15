@@ -51,6 +51,9 @@ jobs:
           sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET"/>\n    <application#' android/app/src/main/AndroidManifest.xml
           sed -i 's#android:label="[^"]*"#android:label="NutriSnap"#' android/app/src/main/AndroidManifest.xml
           flutter pub get --enforce-lockfile
+          # Android lint crashes inside the file_selector_android plugin (AGP lint bug); skip lintVital only.
+          mkdir -p "$HOME/.gradle/init.d"
+          printf '%s\n' 'allprojects { tasks.configureEach { t -> if (t.name.startsWith("lintVital")) { t.enabled = false } } }' > "$HOME/.gradle/init.d/skip-lint-vital.gradle"
           flutter build apk --release --no-pub
       - name: Sign and verify APK
         env:
