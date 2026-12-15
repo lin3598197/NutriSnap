@@ -3,6 +3,8 @@ import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
+import 'strings.dart';
+
 const defaultModel = 'claude-sonnet-5-5';
 const workerOrigin = String.fromEnvironment(
   'NUTRISNAP_WORKER_URL',
@@ -35,11 +37,14 @@ const _prompt =
     '"carbs":grams,"fat":grams,"fiber":grams,"note":"short observation"}. '
     'If there is no food or drink, return {"error":"Not food"}.';
 
+/// A user-facing failure. [message] is English and may hold `{name}` placeholders filled from
+/// [args]; the screen translates it into the chosen language.
 class AnalysisError implements Exception {
   final String message;
-  const AnalysisError(this.message);
+  final Map<String, Object?> args;
+  const AnalysisError(this.message, [this.args = const {}]);
   @override
-  String toString() => message;
+  String toString() => fillTemplate(message, args);
 }
 
 String _mimeType(Uint8List bytes) {
@@ -125,7 +130,7 @@ Future<Map<String, dynamic>> analyzePhoto(
     if (response.statusCode == 422) throw const AnalysisError('No food detected. Try a clearer photo.');
     if (response.statusCode == 429) throw const AnalysisError('Too many requests. Try again later.');
     if (response.statusCode == 413) throw const AnalysisError('Choose a smaller photo.');
-    throw AnalysisError('Analysis failed (${response.statusCode}). Try again.');
+    throw AnalysisError('Analysis failed ({code}). Try again.', {'code': response.statusCode});
   }
 
   final data = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;

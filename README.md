@@ -8,6 +8,7 @@ Snap a photo of your food → AI estimates calories and nutrients → log what y
 - 📊 Daily calorie progress plus macro and fiber progress bars
 - 💯 Balance score with tips (macro ratio, fiber, calorie goal)
 - 📅 Last 7 days calorie chart
+- 🌐 Android app: switch between English and Traditional Chinese, and between light and dark mode, with the buttons in the top bar. The app follows your phone's language and theme until you pick one, then remembers your choice. The AI's estimate (dish name, ingredients, note) is shown as the AI returned it.
 - 🔒 Meal logs and settings stay on your device; photos are sent to the selected AI provider
 
 ## Analyze a photo
