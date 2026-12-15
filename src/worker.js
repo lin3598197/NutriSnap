@@ -64,11 +64,17 @@ async function analyze(request, env) {
     }, env.ANTHROPIC_API_KEY, photo.data, photo.mime);
     const response = await fetch(req.url, {
       method: "POST", headers: req.headers, body: JSON.stringify(req.body),
-      redirect: "error", signal: AbortSignal.timeout(50000),
+      redirect: "manual", signal: AbortSignal.timeout(50000),
     });
-    if (!response.ok) throw new Error("upstream " + response.status);
+    if (!response.ok) {
+      // Log only the status and error type for debugging; never the key or the photo.
+      const detail = await response.json().catch(() => null);
+      console.error("anthropic_upstream", response.status, detail?.error?.type, detail?.error?.message);
+      throw new Error("upstream " + response.status);
+    }
     data = await response.json();
-  } catch {
+  } catch (e) {
+    if (!String(e?.message).startsWith("upstream")) console.error("anthropic_fetch_failed", e?.name, e?.message);
     return error("Photo analysis is temporarily unavailable. Please try again.", 502);
   }
   try {
