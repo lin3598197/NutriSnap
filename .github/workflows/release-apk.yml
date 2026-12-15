@@ -47,6 +47,7 @@ jobs:
           flutter pub get --enforce-lockfile
           flutter test --no-pub
           flutter create --no-pub --platforms=android --org com.nutrisnap --project-name nutrisnap .
+          git restore -- pubspec.yaml pubspec.lock
           sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET"/>\n    <application#' android/app/src/main/AndroidManifest.xml
           sed -i 's#android:label="[^"]*"#android:label="NutriSnap"#' android/app/src/main/AndroidManifest.xml
           flutter pub get --enforce-lockfile
