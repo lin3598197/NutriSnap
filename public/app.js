@@ -111,7 +111,7 @@ function render() {
   const st = getSettings(); const log = getLog(); const entries = log[today()] || [];
   $("btn-source").textContent = st.aiMode === "byok"
     ? (sessionStorage.getItem("anthropicKey") ? "Custom provider · " + (st.model || defaultModel) : "Custom provider · Add key or switch AI")
-    : "NutriSnap · No key needed";
+    : "NutriSnap · Ready to use";
   const t = totals(entries);
   $("today-label").textContent = new Date().toLocaleDateString("en-US", { month: "long", day: "numeric", weekday: "long" });
   $("kcal-now").textContent = Math.round(t.kcal); $("kcal-goal").textContent = st.kcal;
@@ -180,7 +180,21 @@ $("meals").addEventListener("click", (ev) => {
   const id = ev.target.dataset.id; if (!id) return;
   const log = getLog(); log[today()] = (log[today()] || []).filter((e) => String(e.id) !== id); store.set("log", log); render();
 });
+const BYOK_HTML = `
+      <label>API format <select id="s-format"><option value="anthropic">Anthropic Messages</option><option value="openai">OpenAI-compatible</option></select></label>
+      <label>Base URL <input type="url" id="s-base" placeholder="https://api.anthropic.com" spellcheck="false" autocomplete="off"></label>
+      <label>Credential <input type="text" id="s-key" class="secret" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <label>Model ID <input type="text" id="s-model" placeholder="claude-sonnet-5-5" spellcheck="false"></label>
+      <p class="note">Your photo goes directly to this provider and uses your own quota. It must accept image input. Your credential stays in this tab until you close it or switch back to NutriSnap.</p>`;
+// The custom-provider fields are created on first use, so the page has no credential field until then.
+function ensureByok() {
+  if ($("s-key")) return;
+  $("s-byok").innerHTML = BYOK_HTML;
+  $("s-key").addEventListener("input", () => $("s-key").setCustomValidity(""));
+  $("s-base").addEventListener("input", () => $("s-base").setCustomValidity(""));
+}
 function updateMode() {
+  ensureByok();
   const byok = $("s-mode").value === "byok";
   $("s-byok").hidden = !byok;
   $("s-backend").hidden = byok;
@@ -190,6 +204,7 @@ function updateMode() {
   $("s-base").setCustomValidity("");
 }
 function openSettings() {
+  ensureByok();
   const s = getSettings();
   $("s-kcal").value = s.kcal;
   $("s-mode").value = s.aiMode === "byok" ? "byok" : "backend";
@@ -202,8 +217,6 @@ function openSettings() {
   $("dlg").showModal();
 }
 $("s-mode").addEventListener("change", updateMode);
-$("s-key").addEventListener("input", () => $("s-key").setCustomValidity(""));
-$("s-base").addEventListener("input", () => $("s-base").setCustomValidity(""));
 $("btn-settings").addEventListener("click", openSettings);
 $("btn-source").addEventListener("click", openSettings);
 $("s-cancel").addEventListener("click", () => $("dlg").close());
