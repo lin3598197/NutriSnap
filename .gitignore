@@ -9,3 +9,9 @@ flutter_app/.idea/
 flutter_app/*.iml
 flutter_app/.metadata
 *.apk
+*.jks
+*.keystore
+*.p12
+*.pfx
+NutriSnap-meals.json
+flutter_app/key.properties

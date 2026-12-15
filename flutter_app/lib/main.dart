@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
@@ -8,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'analysis.dart';
+import 'meal_backup.dart';
 
 const keyStore = FlutterSecureStorage();
 const fiberGoal = 25.0;
@@ -45,7 +47,8 @@ class Home extends StatefulWidget {
 class _HomeState extends State<Home> {
   late SharedPreferences prefs;
   bool ready = false;
-  Map<String, List<Map<String, dynamic>>> log = {};
+  MealLog log = {};
+  bool importing = false;
   String apiKey = '';
   AiSource source = AiSource.backend;
   String aiModel = defaultModel;
@@ -94,6 +97,42 @@ class _HomeState extends State<Home> {
 
   void save() => prefs.setString('log', jsonEncode(log));
   List<Map<String, dynamic>> get todayEntries => log[dayKey(DateTime.now())] ?? [];
+
+  Future<void> importMeals() async {
+    setState(() => importing = true);
+    String? message;
+    try {
+      final file = await openFile();
+      if (file == null || !mounted) return;
+      if (await file.length() > 20 * 1024 * 1024) {
+        throw const FormatException();
+      }
+      final backup = await file.readAsString();
+      if (!mounted) return;
+      final result = mergeMealBackup(log, backup);
+      if (result.added == 0) {
+        message = 'No new meals to import.';
+      } else {
+        if (!await prefs.setString('log', jsonEncode(result.log))) {
+          message = 'Could not save the meal backup.';
+        } else if (mounted) {
+          setState(() => log = result.log);
+          message = 'Imported ${result.added} meal(s).';
+        }
+      }
+    } on FormatException {
+      message = 'Choose a valid NutriSnap meal backup.';
+    } catch (_) {
+      message = 'Could not read the meal backup.';
+    } finally {
+      if (mounted) {
+        setState(() => importing = false);
+        if (message != null) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+        }
+      }
+    }
+  }
 
   Map<String, double> totals(List<Map<String, dynamic>> es) {
     final t = {'kcal': 0.0, 'protein': 0.0, 'carbs': 0.0, 'fat': 0.0, 'fiber': 0.0};
@@ -379,12 +418,16 @@ class _HomeState extends State<Home> {
               subtitle: Text('${e['kcal']} kcal · P ${e['protein']}g · C ${e['carbs']}g · F ${e['fat']}g'),
               trailing: IconButton(
                 icon: const Icon(Icons.close, color: Colors.red),
-                onPressed: () {
+                onPressed: importing ? null : () {
                   setState(() => log[dayKey(DateTime.now())]!.removeWhere((x) => x['id'] == e['id']));
                   save();
                 },
               ),
             ),
+          TextButton(
+            onPressed: importing ? null : importMeals,
+            child: const Text('Import meal backup'),
+          ),
         ]),
         card([
           const Text('Last 7 days (kcal)', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
@@ -418,7 +461,7 @@ class _HomeState extends State<Home> {
       const SizedBox(height: 4),
       Text('${(c['items'] as List?)?.isNotEmpty == true ? 'Ingredients: ${(c['items'] as List).join(', ')}. ' : ''}${c['note'] ?? ''}', style: const TextStyle(color: Colors.grey, fontSize: 13)),
       const SizedBox(height: 8),
-      FilledButton.icon(onPressed: addEntry, icon: const Icon(Icons.add), label: const Text('Add to today\'s log')),
+      FilledButton.icon(onPressed: importing ? null : addEntry, icon: const Icon(Icons.add), label: const Text('Add to today\'s log')),
     ];
   }
 

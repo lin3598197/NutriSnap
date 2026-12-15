@@ -35,7 +35,15 @@ For development, run `npx wrangler dev`. Workers AI calls use your Cloudflare ac
 
 ## Android APK
 
-Download `nutrisnap-apk` from the latest successful [Build APK run](https://github.com/lin3598197/NutriSnap/actions/workflows/build-apk.yml), unzip it and install `app-debug.apk`. The workflow generates the Android scaffold and adds internet access.
+Download the APK from [GitHub Releases](https://github.com/lin3598197/NutriSnap/releases/latest). Release APKs share a signing certificate and the package name `com.nutrisnap.nutrisnap`. Install a newer Release APK over an earlier Release APK to keep your meals and settings.
+
+If you have an APK from the old GitHub Actions artifacts, save your meal history before switching to Releases. The old debug builds used a different certificate.
+
+1. Enable USB debugging and connect the Android device while the old APK is still installed. On Windows, with Android Platform Tools on your PATH, run `powershell -File scripts/export-legacy-meals.ps1` from the repository. The script exports only meal history to `NutriSnap-meals.json`. If you have multiple devices, pass `-Serial` with the device from `adb devices`.
+2. Confirm the backup file exists and copy it to a folder on your phone such as Downloads. Keep a copy outside the app.
+3. Uninstall the old debug app, install the Release APK, and select **Import meal backup** below the meal list to restore the file.
+
+Maintainers create a Release by pushing a tag such as `v1.2.0` for a commit on `main`. Set `version` in `flutter_app/pubspec.yaml` to match the tag and use `major × 1,000,000 + minor × 1,000 + patch` as the build number. The workflow tests, signs and verifies the APK before publishing. It uses the existing `ANDROID_SIGNING_KEYSTORE` and `ANDROID_SIGNING_PASSWORD` Actions secrets. Keep a secure backup of the original keystore and its password for future builds.
 
 Run `flutter pub get` and `flutter test` in `flutter_app/` to test the app. For a self-hosted Worker, supply `--dart-define=NUTRISNAP_WORKER_URL=https://your-worker.example.com` at build time. The default build uses the live NutriSnap Worker above.
 

@@ -1,0 +1,84 @@
+name: Publish Android APK
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate release tag
+        id: version
+        working-directory: flutter_app
+        run: |
+          git merge-base --is-ancestor HEAD origin/main
+          if [[ ! "$GITHUB_REF_NAME" =~ ^v(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})\.(0|[1-9][0-9]{0,2})$ ]]; then
+            echo "Use a tag in the form vMAJOR.MINOR.PATCH, with components from 0 to 999."
+            exit 1
+          fi
+          major=${BASH_REMATCH[1]} minor=${BASH_REMATCH[2]} patch=${BASH_REMATCH[3]}
+          version_code=$((major * 1000000 + minor * 1000 + patch))
+          version="$major.$minor.$patch"
+          if [[ "$version_code" -le 2 || "$(sed -n 's/^version: //p' pubspec.yaml)" != "$version+$version_code" ]]; then
+            echo "Set pubspec.yaml version to $version+$version_code before tagging."
+            exit 1
+          fi
+          echo "file=NutriSnap-$version.apk" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: "3.50.3", channel: stable }
+      - name: Test and build Android release
+        working-directory: flutter_app
+        run: |
+          flutter pub get --enforce-lockfile
+          flutter test --no-pub
+          flutter create --no-pub --platforms=android --org com.nutrisnap --project-name nutrisnap .
+          sed -i 's#<application#<uses-permission android:name="android.permission.INTERNET"/>\n    <application#' android/app/src/main/AndroidManifest.xml
+          sed -i 's#android:label="[^"]*"#android:label="NutriSnap"#' android/app/src/main/AndroidManifest.xml
+          flutter pub get --enforce-lockfile
+          flutter build apk --release --no-pub
+      - name: Sign and verify APK
+        env:
+          ANDROID_SIGNING_KEYSTORE: ${{ secrets.ANDROID_SIGNING_KEYSTORE }}
+          ANDROID_SIGNING_PASSWORD: ${{ secrets.ANDROID_SIGNING_PASSWORD }}
+          APK_NAME: ${{ steps.version.outputs.file }}
+        run: bash scripts/sign-android-apk.sh flutter_app/build/app/outputs/flutter-apk/app-release.apk "$APK_NAME"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: signed-nutrisnap-apk
+          path: ${{ steps.version.outputs.file }}
+          if-no-files-found: error
+    outputs:
+      file: ${{ steps.version.outputs.file }}
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: signed-nutrisnap-apk
+      - name: Publish APK on GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APK_NAME: ${{ needs.build.outputs.file }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "$APK_NAME" \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes \
+            --notes "If you installed a previous GitHub Actions debug APK, back up your meals before replacing it. See the Android section of the README. APKs from Releases use the same signing key."
