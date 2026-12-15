@@ -9,9 +9,10 @@ binding = "ASSETS"
 # Serve the static app for all non-/api paths; the Worker handles /api/analyze.
 run_worker_first = ["/api/*"]
 
-# Workers AI (no API key required)
-[ai]
-binding = "AI"
+# Claude backend. The API key is a secret and is NOT stored here:
+#   npx wrangler secret put ANTHROPIC_API_KEY
+[vars]
+ANTHROPIC_MODEL = "claude-sonnet-5-5"
 
 # Bound anonymous photo analysis traffic per client at each Cloudflare location.
 [[ratelimits]]

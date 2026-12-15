@@ -1,4 +1,4 @@
-import { analyzePhoto, defaultModel } from "./nutrition.js";
+import { analyzePhoto, defaultModel, defaultBaseUrl, providerEndpoint } from "./nutrition.js";
 const $ = (id) => document.getElementById(id);
 const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
@@ -110,8 +110,8 @@ function balance(t, goal) {
 function render() {
   const st = getSettings(); const log = getLog(); const entries = log[today()] || [];
   $("btn-source").textContent = st.aiMode === "byok"
-    ? (sessionStorage.getItem("anthropicKey") ? "Anthropic · Your key" : "Anthropic · Add key or switch AI")
-    : "Cloudflare AI · No key needed";
+    ? (sessionStorage.getItem("anthropicKey") ? "Custom provider · " + (st.model || defaultModel) : "Custom provider · Add key or switch AI")
+    : "NutriSnap · No key needed";
   const t = totals(entries);
   $("today-label").textContent = new Date().toLocaleDateString("en-US", { month: "long", day: "numeric", weekday: "long" });
   $("kcal-now").textContent = Math.round(t.kcal); $("kcal-goal").textContent = st.kcal;
@@ -185,7 +185,9 @@ function updateMode() {
   $("s-byok").hidden = !byok;
   $("s-backend").hidden = byok;
   $("s-key").required = byok;
+  $("s-base").required = byok;
   $("s-key").setCustomValidity("");
+  $("s-base").setCustomValidity("");
 }
 function openSettings() {
   const s = getSettings();
@@ -193,11 +195,14 @@ function openSettings() {
   $("s-mode").value = s.aiMode === "byok" ? "byok" : "backend";
   $("s-key").value = sessionStorage.getItem("anthropicKey") || "";
   $("s-model").value = s.model || defaultModel;
+  $("s-format").value = s.format === "openai" ? "openai" : "anthropic";
+  $("s-base").value = s.baseUrl || defaultBaseUrl;
   updateMode();
   $("dlg").showModal();
 }
 $("s-mode").addEventListener("change", updateMode);
 $("s-key").addEventListener("input", () => $("s-key").setCustomValidity(""));
+$("s-base").addEventListener("input", () => $("s-base").setCustomValidity(""));
 $("btn-settings").addEventListener("click", openSettings);
 $("btn-source").addEventListener("click", openSettings);
 $("s-cancel").addEventListener("click", () => $("dlg").close());
@@ -207,14 +212,26 @@ $("settings-form").addEventListener("submit", (event) => {
   const key = $("s-key").value.trim();
   if (aiMode === "byok" && !key) {
     event.preventDefault();
-    $("s-key").setCustomValidity("Enter a key or choose Cloudflare AI.");
+    $("s-key").setCustomValidity("Enter a key or choose NutriSnap.");
     $("s-key").reportValidity();
     return;
+  }
+  const format = $("s-format").value;
+  const baseUrl = $("s-base").value.trim();
+  if (aiMode === "byok") {
+    try { providerEndpoint(baseUrl, format); }
+    catch (e) {
+      event.preventDefault();
+      $("s-base").setCustomValidity(e.message);
+      $("s-base").reportValidity();
+      return;
+    }
   }
   if (aiMode === "byok") sessionStorage.setItem("anthropicKey", key);
   else sessionStorage.removeItem("anthropicKey");
   store.set("settings", {
-    kcal: +$("s-kcal").value, aiMode, model: $("s-model").value.trim() || defaultModel,
+    kcal: +$("s-kcal").value, aiMode, format, baseUrl: baseUrl || defaultBaseUrl,
+    model: $("s-model").value.trim() || defaultModel,
   });
   setStatus("");
   render();

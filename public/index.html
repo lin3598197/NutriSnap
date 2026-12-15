@@ -74,12 +74,14 @@
 <dialog id="dlg">
   <form method="dialog" id="settings-form">
     <h2>Settings</h2>
-    <label>AI source <select id="s-mode"><option value="backend">Cloudflare AI (no key needed)</option><option value="byok">Anthropic (BYOK)</option></select></label>
-    <p id="s-backend" class="note">NutriSnap sends your photo to Cloudflare Workers AI. No API key is required.</p>
+    <label>AI source <select id="s-mode"><option value="backend">NutriSnap (Claude, no key needed)</option><option value="byok">Custom provider</option></select></label>
+    <p id="s-backend" class="note">NutriSnap sends your photo to its server, which asks Claude to estimate the nutrition. No API key is required.</p>
     <div id="s-byok" hidden>
-      <label>Anthropic API key <input type="password" id="s-key" autocomplete="off"></label>
-      <label>Anthropic model <input type="text" id="s-model" placeholder="claude-sonnet-5-5" spellcheck="false"></label>
-      <p class="note">Your photo goes directly to Anthropic and uses your account. Your key stays in this tab until you close it or switch back to Cloudflare.</p>
+      <label>API format <select id="s-format"><option value="anthropic">Anthropic Messages</option><option value="openai">OpenAI-compatible</option></select></label>
+      <label>Base URL <input type="url" id="s-base" placeholder="https://api.anthropic.com" spellcheck="false" autocomplete="off"></label>
+      <label>API key <input type="password" id="s-key" autocomplete="off"></label>
+      <label>Model ID <input type="text" id="s-model" placeholder="claude-sonnet-5-5" spellcheck="false"></label>
+      <p class="note">Your photo goes directly to this provider and uses your account. It must accept image input. Your key stays in this tab until you close it or switch back to NutriSnap.</p>
     </div>
     <label>Daily calorie goal (kcal) <input type="number" id="s-kcal" min="800" max="5000" step="50" required></label>
     <div class="row"><button value="save" id="s-save">Save</button><button type="button" id="s-cancel" class="ghost">Cancel</button></div>

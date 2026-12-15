@@ -52,6 +52,8 @@ class _HomeState extends State<Home> {
   String apiKey = '';
   AiSource source = AiSource.backend;
   String aiModel = defaultModel;
+  String baseUrl = defaultBaseUrl;
+  ApiFormat apiFormat = ApiFormat.anthropic;
   int goal = 2000;
   File? picked;
   Map<String, dynamic>? current;
@@ -85,6 +87,8 @@ class _HomeState extends State<Home> {
     source = savedSource == 'byok' || (savedSource == null && apiKey.isNotEmpty)
         ? AiSource.byok : AiSource.backend;
     aiModel = prefs.getString('aiModel') ?? defaultModel;
+    baseUrl = prefs.getString('aiBaseUrl') ?? defaultBaseUrl;
+    apiFormat = prefs.getString('aiFormat') == 'openai' ? ApiFormat.openai : ApiFormat.anthropic;
     final storedGoal = prefs.getInt('goal') ?? 2000;
     goal = storedGoal > 0 ? storedGoal : 2000;
     final raw = prefs.getString('log');
@@ -168,6 +172,7 @@ class _HomeState extends State<Home> {
     try {
       final result = await analyzePhoto(client, await picked!.readAsBytes(),
         source: source, apiKey: source == AiSource.byok ? apiKey : '', model: aiModel,
+        baseUrl: baseUrl, format: apiFormat,
       ).timeout(const Duration(seconds: 60));
       if (!mounted) return;
       setState(() {
@@ -251,6 +256,8 @@ class _HomeState extends State<Home> {
     var selected = source;
     var key = apiKey;
     var model = aiModel;
+    var url = baseUrl;
+    var format = apiFormat;
     var dailyGoal = goal;
     final ok = await showDialog<bool>(
       context: context,
@@ -264,33 +271,56 @@ class _HomeState extends State<Home> {
               initialValue: selected, isExpanded: true,
               decoration: const InputDecoration(labelText: 'AI source'),
               items: const [
-                DropdownMenuItem(value: AiSource.backend, child: Text('Cloudflare AI')),
-                DropdownMenuItem(value: AiSource.byok, child: Text('Anthropic (BYOK)')),
+                DropdownMenuItem(value: AiSource.backend, child: Text('NutriSnap (Claude)')),
+                DropdownMenuItem(value: AiSource.byok, child: Text('Custom provider')),
               ],
               onChanged: (v) => update(() => selected = v!),
             ),
             const SizedBox(height: 12),
             if (selected == AiSource.backend) ...[
-              const Text('Photos go to NutriSnap on Cloudflare. No API key needed.'),
+              const Text('Photos go to the NutriSnap server, which asks Claude to estimate nutrition. No API key needed.'),
               if (key.isNotEmpty) TextButton(
                 onPressed: () => update(() => key = ''),
-                child: const Text('Forget saved Anthropic key'),
+                child: const Text('Forget saved API key'),
               ),
             ] else ...[
+              DropdownButtonFormField<ApiFormat>(
+                initialValue: format, isExpanded: true,
+                decoration: const InputDecoration(labelText: 'API format'),
+                items: const [
+                  DropdownMenuItem(value: ApiFormat.anthropic, child: Text('Anthropic Messages')),
+                  DropdownMenuItem(value: ApiFormat.openai, child: Text('OpenAI-compatible')),
+                ],
+                onChanged: (v) => update(() => format = v!),
+              ),
+              TextFormField(
+                key: const ValueKey('baseUrl'), initialValue: url, autocorrect: false,
+                keyboardType: TextInputType.url,
+                decoration: const InputDecoration(labelText: 'Base URL', hintText: defaultBaseUrl),
+                validator: (v) {
+                  try {
+                    providerEndpoint(v ?? '', format);
+                    return null;
+                  } on AnalysisError catch (e) {
+                    return e.message;
+                  }
+                },
+                onChanged: (v) => url = v.trim(),
+              ),
               TextFormField(
                 key: const ValueKey('apiKey'), initialValue: key, obscureText: true,
                 autocorrect: false, enableSuggestions: false,
-                decoration: const InputDecoration(labelText: 'Anthropic API key'),
-                validator: (v) => (v ?? '').trim().isEmpty ? 'Enter a key or choose Cloudflare AI.' : null,
+                decoration: const InputDecoration(labelText: 'API key'),
+                validator: (v) => (v ?? '').trim().isEmpty ? 'Enter a key or choose NutriSnap.' : null,
                 onChanged: (v) => key = v.trim(),
               ),
               TextFormField(
                 key: const ValueKey('model'), initialValue: model, autocorrect: false,
-                decoration: const InputDecoration(labelText: 'Anthropic model', hintText: defaultModel),
+                decoration: const InputDecoration(labelText: 'Model ID', hintText: defaultModel),
                 onChanged: (v) => model = v.trim(),
               ),
               const SizedBox(height: 8),
-              const Text('Photos go directly to Anthropic and use your account. Your key is stored securely on this device.'),
+              const Text('Photos go directly to this provider and use your account. The model must accept image input. Your key is stored securely on this device.'),
             ],
             TextFormField(
               key: const ValueKey('goal'), initialValue: '$goal',
@@ -327,9 +357,13 @@ class _HomeState extends State<Home> {
       apiKey = key;
       source = selected;
       aiModel = model.isEmpty ? defaultModel : model;
+      baseUrl = url.isEmpty ? defaultBaseUrl : url;
+      apiFormat = format;
       goal = dailyGoal;
       await prefs.setString('aiMode', source.name);
       await prefs.setString('aiModel', aiModel);
+      await prefs.setString('aiBaseUrl', baseUrl);
+      await prefs.setString('aiFormat', apiFormat.name);
       await prefs.setInt('goal', goal);
       status = '';
     } catch (_) {
@@ -393,7 +427,7 @@ class _HomeState extends State<Home> {
             child: TextButton.icon(
               onPressed: busy ? null : settings,
               icon: const Icon(Icons.tune, size: 18),
-              label: Text(source == AiSource.backend ? 'Cloudflare AI · No key needed' : 'Anthropic · Your key'),
+              label: Text(source == AiSource.backend ? 'NutriSnap · No key needed' : 'Custom provider · $aiModel'),
             ),
           ),
           const SizedBox(height: 8),

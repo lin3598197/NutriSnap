@@ -1,6 +1,5 @@
-import { parseNutrition, photoPrompt } from "../public/nutrition.js";
+import { parseNutrition, providerRequest, providerText, defaultModel, defaultBaseUrl } from "../public/nutrition.js";
 
-const MODEL = "@cf/google/gemma-4-26b-a4b-it";
 const MAX_IMAGE_B64 = 5_000_000;
 const MAX_BODY = MAX_IMAGE_B64 + 1024;
 
@@ -39,43 +38,41 @@ async function readPhoto(request) {
   if (head.startsWith("\x89PNG\r\n\x1a\n")) mime = "image/png";
   if (head.startsWith("RIFF") && head.slice(8, 12) === "WEBP") mime = "image/webp";
   if (!mime) return error("Choose a JPEG, PNG or WebP image.", 400);
-  return "data:" + mime + ";base64," + data;
+  return { mime, data };
 }
 
 async function analyze(request, env) {
-  if (!env.AI) return error("Photo analysis is unavailable.", 503);
-  let image;
+  // The Claude key is a Worker secret: set it with `wrangler secret put ANTHROPIC_API_KEY` or in the dashboard.
+  if (!env.ANTHROPIC_API_KEY) return error("Photo analysis is unavailable.", 503);
+  let photo;
   try {
-    image = await readPhoto(request);
+    photo = await readPhoto(request);
   } catch {
     return error("Invalid request", 400);
   }
-  if (image instanceof Response) return image;
+  if (photo instanceof Response) return photo;
 
   const key = request.headers.get("CF-Connecting-IP") || "local";
   if (env.ANALYSIS_LIMIT && !(await env.ANALYSIS_LIMIT.limit({ key })).success) {
     return error("Too many photos. Try again in a minute.", 429, { "Retry-After": "60" });
   }
-  let result;
+  let data;
   try {
-    result = await env.AI.run(MODEL, {
-      messages: [{
-        role: "user",
-        content: [
-          { type: "text", text: photoPrompt },
-          { type: "image_url", image_url: { url: image } },
-        ],
-      }],
-      chat_template_kwargs: { enable_thinking: false },
-      response_format: { type: "json_object" },
-      max_tokens: 600,
-      temperature: 0.1,
+    const req = providerRequest({
+      baseUrl: env.ANTHROPIC_BASE_URL || defaultBaseUrl, format: "anthropic",
+      model: env.ANTHROPIC_MODEL || defaultModel,
+    }, env.ANTHROPIC_API_KEY, photo.data, photo.mime);
+    const response = await fetch(req.url, {
+      method: "POST", headers: req.headers, body: JSON.stringify(req.body),
+      redirect: "error", signal: AbortSignal.timeout(50000),
     });
+    if (!response.ok) throw new Error("upstream " + response.status);
+    data = await response.json();
   } catch {
     return error("Photo analysis is temporarily unavailable. Please try again.", 502);
   }
   try {
-    const meal = parseNutrition(result?.choices?.[0]?.message?.content ?? result?.response);
+    const meal = parseNutrition(providerText("anthropic", data));
     if (meal.error) return error("No food detected. Try a clearer photo.", 422);
     return Response.json(meal, { headers: { "Cache-Control": "no-store" } });
   } catch {
