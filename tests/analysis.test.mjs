@@ -1,22 +1,22 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import worker from "../src/worker.js";
-import { analyzePhoto } from "../public/nutrition.js";
+import { analyzePhoto, backendUrl } from "../public/nutrition.js";
 
-const origin = "https://nutrisnap.example";
+const origin = "https://lin3598197.github.io";
 const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
 const meal = { name: "Sushi", kcal: 250, protein: 13, carbs: 35, fat: 6, fiber: 2, items: ["rice"], note: "Estimate" };
-const request = (body, headers = {}) => new Request(origin + "/api/analyze", {
+const request = (body, headers = {}) => new Request("https://nutrisnap.example/api/analyze", {
   method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body),
 });
 
 test("backend sends only the photo and the Worker asks Claude with its secret key", async (t) => {
   const env = { ANTHROPIC_API_KEY: "worker-secret", ANTHROPIC_MODEL: "claude-test" };
   t.mock.method(globalThis, "fetch", async (url, options) => {
-    if (url === "/api/analyze") {
+    if (url === backendUrl) {
       assert.deepEqual(JSON.parse(options.body), { image: png });
       assert.deepEqual(options.headers, { "content-type": "application/json" });
-      return worker.fetch(new Request(origin + url, options), env);
+      return worker.fetch(new Request(url, options), env);
     }
     assert.equal(url, "https://api.anthropic.com/v1/messages");
     assert.equal(options.headers["x-api-key"], "worker-secret");
@@ -94,4 +94,21 @@ test("non-food and malformed model output are never logged as meals", async (t) 
     assert.ok((await result.json()).error);
     t.mock.restoreAll();
   }
+});
+
+test("the Worker is API-only: CORS for the Pages site, redirect for the root", async () => {
+  const preflight = await worker.fetch(new Request("https://nutrisnap.example/api/analyze", {
+    method: "OPTIONS", headers: { origin, "access-control-request-method": "POST" },
+  }), {});
+  assert.equal(preflight.status, 204);
+  assert.equal(preflight.headers.get("access-control-allow-origin"), origin);
+  const ok = await worker.fetch(request({ image: png }, { origin }), {});
+  assert.equal(ok.status, 503);
+  assert.equal(ok.headers.get("access-control-allow-origin"), origin);
+  const other = await worker.fetch(request({ image: png }, { origin: "https://other.example" }), {});
+  assert.equal(other.status, 403);
+  assert.equal(other.headers.get("access-control-allow-origin"), null);
+  const root = await worker.fetch(new Request("https://nutrisnap.example/"), {});
+  assert.equal(root.status, 302);
+  assert.equal(root.headers.get("location"), "https://lin3598197.github.io/NutriSnap/");
 });

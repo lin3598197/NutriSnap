@@ -12,7 +12,7 @@ Snap a photo of your food → AI estimates calories and nutrients → log what y
 
 ## Analyze a photo
 
-[Open NutriSnap](https://nutrisnap-backend.lin3598197.workers.dev/), choose a photo, then select **Analyze photo**. Check the estimate and adjust the serving size before saving. **Try demo** uses sample data without sending a photo.
+[Open NutriSnap](https://lin3598197.github.io/NutriSnap/), choose a photo, then select **Analyze photo**. Check the estimate and adjust the serving size before saving. **Try demo** uses sample data without sending a photo.
 
 Select the AI source above the photo or open **Settings**.
 
@@ -21,9 +21,13 @@ Select the AI source above the photo or open **Settings**.
 
 The browser stores the key in this tab's session storage. Switching back to NutriSnap and saving clears it. Android uses secure storage. To remove an Android key, select NutriSnap, tap **Forget saved API key**, then save. Meal history stays on the device.
 
+## Web app (GitHub Pages)
+
+`public/` is the static web app. `.github/workflows/pages.yml` publishes it to GitHub Pages at https://lin3598197.github.io/NutriSnap/ on every push to `main` that changes `public/`. The page calls the Worker's API at the absolute URL in `public/nutrition.js` (`backendUrl`); change it there if you rename the Worker.
+
 ## Cloudflare deployment
 
-`wrangler.toml` targets the `nutrisnap-backend` Worker. It deploys `public/` and `src/worker.js` together. The Worker calls the Claude Messages API using the model in the `ANTHROPIC_MODEL` variable (default `claude-sonnet-5-5`). The API key is **never stored in the repository**: set it as a Worker secret. Until it is set, `/api/analyze` returns 503 and the apps' custom-provider option still works.
+`wrangler.toml` targets the `nutrisnap-backend` Worker, which is **API-only**: `POST /api/analyze` (CORS allows only `SITE_URL`, the Pages origin; Android sends no Origin) and a redirect from the root to the web app. The Worker calls the Claude Messages API using the model in the `ANTHROPIC_MODEL` variable (default `claude-sonnet-5-5`). The API key is **never stored in the repository**: set it as a Worker secret. Until it is set, `/api/analyze` returns 503 and the apps' custom-provider option still works.
 
 ```sh
 node --test tests/analysis.test.mjs
@@ -32,7 +36,7 @@ npx wrangler deploy
 npx wrangler secret put ANTHROPIC_API_KEY
 ```
 
-You can also add the secret in the Cloudflare dashboard: Workers & Pages → `nutrisnap-backend` → Settings → Variables and Secrets → Add → type *Secret*, name `ANTHROPIC_API_KEY`. Secrets survive later deployments. For development, put `ANTHROPIC_API_KEY=...` in an untracked `.dev.vars` file and run `npx wrangler dev`. The public endpoint accepts `POST /api/analyze` with a JSON body containing an `image` field (base64 JPEG, PNG or WebP, up to 5,000,000 base64 characters). Web clients use the same origin. The rate limit is approximately 12 analyses per minute per client IP at each Cloudflare location.
+You can also add the secret in the Cloudflare dashboard: Workers & Pages → `nutrisnap-backend` → Settings → Variables and Secrets → Add → type *Secret*, name `ANTHROPIC_API_KEY`. Secrets survive later deployments. For development, put `ANTHROPIC_API_KEY=...` in an untracked `.dev.vars` file and run `npx wrangler dev`. The public endpoint accepts `POST /api/analyze` with a JSON body containing an `image` field (base64 JPEG, PNG or WebP, up to 5,000,000 base64 characters). The rate limit is approximately 12 analyses per minute per client IP at each Cloudflare location.
 
 ## Android APK
 

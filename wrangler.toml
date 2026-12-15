@@ -3,16 +3,14 @@ main = "src/worker.js"
 compatibility_date = "2026-12-01"
 workers_dev = true
 
-[assets]
-directory = "./public"
-binding = "ASSETS"
-# Serve the static app for all non-/api paths; the Worker handles /api/analyze.
-run_worker_first = ["/api/*"]
+# API only: the web app is hosted on GitHub Pages (see .github/workflows/pages.yml).
 
 # Claude backend. The API key is a secret and is NOT stored here:
 #   npx wrangler secret put ANTHROPIC_API_KEY
 [vars]
 ANTHROPIC_MODEL = "claude-sonnet-5-5"
+# Web origin allowed to call /api/analyze from a browser, and where the Worker root redirects.
+SITE_URL = "https://lin3598197.github.io/NutriSnap/"
 
 # Bound anonymous photo analysis traffic per client at each Cloudflare location.
 [[ratelimits]]

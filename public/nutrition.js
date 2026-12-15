@@ -34,6 +34,8 @@ export function parseNutrition(output) {
 export const defaultModel = "claude-sonnet-5-5";
 export const defaultBaseUrl = "https://api.anthropic.com";
 export const formats = ["anthropic", "openai"];
+// The web app is static (GitHub Pages); the Worker is only the API backend.
+export const backendUrl = "https://nutrisnap-backend.lin3598197.workers.dev/api/analyze";
 
 // Build the chat endpoint for a user-supplied base URL. Only https (or http on localhost) is allowed.
 export function providerEndpoint(baseUrl, format) {
@@ -89,7 +91,7 @@ export async function analyzePhoto(image, settings, apiKey) {
   const custom = settings.aiMode === "byok";
   const format = formats.includes(settings.format) ? settings.format : "anthropic";
   if (custom && !apiKey) throw new Error("Enter your API key or select the NutriSnap backend.");
-  let url = "/api/analyze";
+  let url = backendUrl;
   let headers = { "content-type": "application/json" };
   let body = { image };
   if (custom) {
