@@ -3,30 +3,40 @@
 Snap a photo of your food → AI estimates calories and nutrients → log what you eat each day → see whether your diet is balanced.
 
 ## Features
-- 📷 Take or upload a food photo; a Claude vision model estimates calories, protein, carbs, fat and fiber
+- 📷 Take or upload a food photo; Cloudflare Workers AI or your own Anthropic key estimates nutrition
 - ⚖️ Adjust the portion, then add to today's log (breakfast / lunch / dinner / snack)
 - 📊 Daily calorie progress plus macro and fiber progress bars
 - 💯 Balance score with tips (macro ratio, fiber, calorie goal)
 - 📅 Last 7 days calorie chart
-- 🔒 Client-side only; data stays in your device (localStorage / shared preferences)
+- 🔒 Meal logs and settings stay on your device; photos are sent to the selected AI provider
 
-## Web version (Cloudflare Workers + Workers AI)
-The web app lives in `public/`; `src/worker.js` serves it and runs photo analysis on Cloudflare **Workers AI** (`@cf/meta/llama-3.2-11b-vision-instruct`) through the `AI` binding. No API key is needed.
+## Analyze a photo
 
-```
+[Open NutriSnap](https://nutrisnap-backend.lin3598197.workers.dev/), choose a photo, then select **Analyze photo**. Check the estimate and adjust the serving size before saving. **Try demo** uses sample data without sending a photo.
+
+Select the AI source above the photo or open **Settings**.
+
+- **Cloudflare AI** is the default for new users. Both the website and the Android app send the photo to NutriSnap's Worker. You do not need a key or a server address.
+- **Anthropic (BYOK)** uses your own API key, model and account quota. The app sends the photo and key directly to Anthropic. A failed request never switches providers automatically.
+
+The browser stores the key in this tab's session storage. Switching back to Cloudflare and saving clears it. Android uses secure storage and migrates keys saved by earlier versions. To remove an Android key, select Cloudflare AI, tap **Forget saved Anthropic key**, then save. Meal history stays on the device.
+
+## Cloudflare deployment
+
+`wrangler.toml` targets the `nutrisnap-backend` Worker. It deploys `public/` and `src/worker.js` together. Workers AI runs `@cf/google/gemma-4-26b-a4b-it` through the AI binding. No Anthropic secret is needed on Cloudflare.
+
+```sh
+node --test tests/analysis.test.mjs
 npx wrangler login
 npx wrangler deploy
 ```
 
-Local dev: `npx wrangler dev` (Workers AI calls run against your Cloudflare account and may incur usage; the free tier has a daily allowance).
-The first request automatically accepts Meta's Llama license for your account. "Try demo" works without AI.
+For development, run `npx wrangler dev`. Workers AI calls use your Cloudflare account. The public endpoint accepts `POST /api/analyze` with a JSON body containing an `image` field (base64 JPEG, PNG or WebP, up to 5,000,000 base64 characters). Web clients use the same origin. The rate limit is approximately 12 analyses per minute per client IP at each Cloudflare location.
 
-> Tip: the endpoint is public, so add rate limiting or Cloudflare Turnstile before sharing widely to avoid usage abuse.
-> Estimates from a small vision model are rougher than larger models; treat them as approximate.
+## Android APK
 
-## Flutter / Android APK
-The Flutter version lives in `flutter_app/`. The `Build APK` GitHub Actions workflow builds it:
-open the **Actions** tab → latest run → download the `nutrisnap-apk` artifact → install `app-debug.apk` on an Android phone.
+Download `nutrisnap-apk` from the latest successful [Build APK run](https://github.com/lin3598197/NutriSnap/actions/workflows/build-apk.yml), unzip it and install `app-debug.apk`. The workflow generates the Android scaffold and adds internet access.
 
-> The Flutter app still asks for your API key in Settings (stored on-device only).
-> Nutrition values are AI estimates, for reference only, not medical advice.
+Run `flutter pub get` and `flutter test` in `flutter_app/` to test the app. For a self-hosted Worker, supply `--dart-define=NUTRISNAP_WORKER_URL=https://your-worker.example.com` at build time. The default build uses the live NutriSnap Worker above.
+
+Nutrition values are estimates.

@@ -1,14 +1,20 @@
 name: nutrisnap
 description: Photo-based food analysis and daily nutrition log.
 publish_to: "none"
-version: 1.0.0+1
+version: 1.1.0+2
 environment:
-  sdk: ">=3.3.0"
+  sdk: ">=3.13.0 <4.0.0"
+  flutter: ">=3.47.0"
 dependencies:
   flutter:
     sdk: flutter
+  material_ui: ^1.1.0
   http: ^1.2.0
   image_picker: ^1.1.2
   shared_preferences: ^2.3.0
+  flutter_secure_storage: ^11.2.0
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
 flutter:
   uses-material-design: true

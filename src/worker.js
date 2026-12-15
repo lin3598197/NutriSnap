@@ -1,58 +1,99 @@
-// Cloudflare Worker: serves the static app (./public) and runs photo analysis
-// with Workers AI (Llama 3.2 Vision) via the AI binding. No API key needed.
-const MODEL = "@cf/meta/llama-3.2-11b-vision-instruct";
-const MAX_IMAGE_B64 = 5_000_000; // ~3.7 MB image
+import { parseNutrition, photoPrompt } from "../public/nutrition.js";
 
-const PROMPT = `You are a nutritionist. Analyze this food photo and estimate the nutrition of ONE serving. Respond with ONLY a JSON object, no other text:
-{"name":"dish name (English)","items":["ingredient1","ingredient2"],"kcal":number,"protein":grams,"carbs":grams,"fat":grams,"fiber":grams,"note":"one-sentence nutrition comment (English)"}
-If the photo is not food, return {"error":"Not food"}.`;
+const MODEL = "@cf/google/gemma-4-26b-a4b-it";
+const MAX_IMAGE_B64 = 5_000_000;
+const MAX_BODY = MAX_IMAGE_B64 + 1024;
 
-const json = (obj, status = 200) =>
-  new Response(JSON.stringify(obj), { status, headers: { "content-type": "application/json" } });
+function error(message, status, headers) {
+  return Response.json({ error: message }, {
+    status, headers: { "Cache-Control": "no-store", ...headers },
+  });
+}
 
-async function runModel(env, input) {
-  try {
-    return await env.AI.run(MODEL, input);
-  } catch (e) {
-    // First use of Llama 3.2 Vision requires accepting Meta's license once per account.
-    if (/agree/i.test(String(e && e.message))) {
-      await env.AI.run(MODEL, { prompt: "agree" });
-      return await env.AI.run(MODEL, input);
-    }
-    throw e;
+async function readPhoto(request) {
+  if (!request.body) return error("Missing image", 400);
+  if (!/^application\/json(?:;|$)/i.test(request.headers.get("content-type") || "")) {
+    return error("Expected JSON", 415);
   }
+  if (Number(request.headers.get("content-length")) > MAX_BODY) {
+    return error("Image too large", 413);
+  }
+  // Keep the same limit for clients that stream without Content-Length.
+  const chunks = [];
+  let total = 0;
+  for await (const chunk of request.body) {
+    total += chunk.byteLength;
+    if (total > MAX_BODY) return error("Image too large", 413);
+    chunks.push(chunk);
+  }
+  const body = await new Response(new Blob(chunks)).json();
+  if (typeof body?.image !== "string" || !body.image) return error("Missing image", 400);
+  const data = body.image.replace(/^data:image\/(jpeg|png|webp);base64,/i, "");
+  if (data.length > MAX_IMAGE_B64) return error("Image too large", 413);
+  if (data.length < 16 || data.length % 4 || /[^A-Za-z0-9+/=]/.test(data) || data.slice(0, -2).includes("=")) {
+    return error("Invalid image", 400);
+  }
+  const head = atob(data.slice(0, 16));
+  let mime;
+  if (head.startsWith("\xff\xd8\xff")) mime = "image/jpeg";
+  if (head.startsWith("\x89PNG\r\n\x1a\n")) mime = "image/png";
+  if (head.startsWith("RIFF") && head.slice(8, 12) === "WEBP") mime = "image/webp";
+  if (!mime) return error("Choose a JPEG, PNG or WebP image.", 400);
+  return "data:" + mime + ";base64," + data;
 }
 
 async function analyze(request, env) {
-  if (!env.AI) return json({ error: "Workers AI binding (AI) is not configured" }, 500);
-  let body;
-  try { body = await request.json(); } catch { return json({ error: "Invalid JSON" }, 400); }
-  const b64 = typeof body.image === "string" ? body.image.replace(/^data:image\/\w+;base64,/, "") : "";
-  if (!b64) return json({ error: "Missing image" }, 400);
-  if (b64.length > MAX_IMAGE_B64) return json({ error: "Image too large" }, 413);
+  if (!env.AI) return error("Photo analysis is unavailable.", 503);
+  let image;
+  try {
+    image = await readPhoto(request);
+  } catch {
+    return error("Invalid request", 400);
+  }
+  if (image instanceof Response) return image;
 
-  let bytes;
-  try { bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)); } catch { return json({ error: "Invalid image" }, 400); }
-
+  const key = request.headers.get("CF-Connecting-IP") || "local";
+  if (env.ANALYSIS_LIMIT && !(await env.ANALYSIS_LIMIT.limit({ key })).success) {
+    return error("Too many photos. Try again in a minute.", 429, { "Retry-After": "60" });
+  }
   let result;
   try {
-    result = await runModel(env, { prompt: PROMPT, image: Array.from(bytes), max_tokens: 600 });
-  } catch (e) {
-    return json({ error: "AI error: " + String((e && e.message) || e).slice(0, 200) }, 502);
+    result = await env.AI.run(MODEL, {
+      messages: [{
+        role: "user",
+        content: [
+          { type: "text", text: photoPrompt },
+          { type: "image_url", image_url: { url: image } },
+        ],
+      }],
+      chat_template_kwargs: { enable_thinking: false },
+      response_format: { type: "json_object" },
+      max_tokens: 600,
+      temperature: 0.1,
+    });
+  } catch {
+    return error("Photo analysis is temporarily unavailable. Please try again.", 502);
   }
-  const text = typeof result.response === "string" ? result.response : JSON.stringify(result.response || "");
-  const m = text.match(/\{[\s\S]*\}/);
-  if (!m) return json({ error: "Could not parse model response" }, 502);
-  try { return json(JSON.parse(m[0])); } catch { return json({ error: "Could not parse model response" }, 502); }
+  try {
+    const meal = parseNutrition(result?.choices?.[0]?.message?.content ?? result?.response);
+    if (meal.error) return error("No food detected. Try a clearer photo.", 422);
+    return Response.json(meal, { headers: { "Cache-Control": "no-store" } });
+  } catch {
+    return error("Could not read the nutrition estimate. Please try again.", 502);
+  }
 }
 
 export default {
   async fetch(request, env) {
-    const { pathname } = new URL(request.url);
-    if (pathname === "/api/analyze") {
-      if (request.method !== "POST") return json({ error: "Method not allowed" }, 405);
+    const url = new URL(request.url);
+    if (url.pathname === "/api/analyze") {
+      const origin = request.headers.get("Origin");
+      if (origin && origin !== url.origin) return error("Origin not allowed", 403);
+      if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: { Allow: "POST, OPTIONS" } });
+      if (request.method !== "POST") return error("Method not allowed", 405, { Allow: "POST, OPTIONS" });
       return analyze(request, env);
     }
+    if (url.pathname.startsWith("/api/") || !env.ASSETS) return error("Not found", 404);
     return env.ASSETS.fetch(request);
   },
 };

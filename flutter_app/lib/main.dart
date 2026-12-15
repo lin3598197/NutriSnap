@@ -1,11 +1,15 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-const model = 'claude-sonnet-5-5';
+import 'analysis.dart';
+
+const keyStore = FlutterSecureStorage();
 const fiberGoal = 25.0;
 const green = Color(0xFF2F9E6B);
 
@@ -43,6 +47,8 @@ class _HomeState extends State<Home> {
   bool ready = false;
   Map<String, List<Map<String, dynamic>>> log = {};
   String apiKey = '';
+  AiSource source = AiSource.backend;
+  String aiModel = defaultModel;
   int goal = 2000;
   File? picked;
   Map<String, dynamic>? current;
@@ -54,17 +60,36 @@ class _HomeState extends State<Home> {
   @override
   void initState() {
     super.initState();
-    SharedPreferences.getInstance().then((p) {
-      prefs = p;
-      apiKey = p.getString('key') ?? '';
-      goal = p.getInt('goal') ?? 2000;
-      final raw = p.getString('log');
-      if (raw != null) {
-        final m = jsonDecode(raw) as Map<String, dynamic>;
-        log = m.map((k, v) => MapEntry(k, (v as List).map((e) => Map<String, dynamic>.from(e)).toList()));
+    loadSettings();
+  }
+
+  Future<void> loadSettings() async {
+    prefs = await SharedPreferences.getInstance();
+    final legacyKey = prefs.getString('key')?.trim() ?? '';
+    final savedSource = prefs.getString('aiMode');
+    try {
+      apiKey = await keyStore.read(key: 'anthropicKey') ?? legacyKey;
+      if (legacyKey.isNotEmpty) {
+        await keyStore.write(key: 'anthropicKey', value: apiKey);
+        await prefs.remove('key');
       }
-      setState(() => ready = true);
-    });
+    } catch (_) {
+      apiKey = legacyKey;
+      if (savedSource == 'byok' || legacyKey.isNotEmpty) {
+        status = 'Could not open secure storage. Check AI settings before analyzing.';
+      }
+    }
+    source = savedSource == 'byok' || (savedSource == null && apiKey.isNotEmpty)
+        ? AiSource.byok : AiSource.backend;
+    aiModel = prefs.getString('aiModel') ?? defaultModel;
+    final storedGoal = prefs.getInt('goal') ?? 2000;
+    goal = storedGoal > 0 ? storedGoal : 2000;
+    final raw = prefs.getString('log');
+    if (raw != null) {
+      final m = jsonDecode(raw) as Map<String, dynamic>;
+      log = m.map((k, v) => MapEntry(k, (v as List).map((e) => Map<String, dynamic>.from(e)).toList()));
+    }
+    if (mounted) setState(() => ready = true);
   }
 
   void save() => prefs.setString('log', jsonEncode(log));
@@ -81,8 +106,8 @@ class _HomeState extends State<Home> {
   }
 
   Future<void> pick(ImageSource src) async {
-    final x = await ImagePicker().pickImage(source: src, maxWidth: 1024, imageQuality: 80);
-    if (x == null) return;
+    final x = await ImagePicker().pickImage(source: src, maxWidth: 1024, maxHeight: 1024, imageQuality: 80);
+    if (x == null || !mounted) return;
     setState(() {
       picked = File(x.path);
       current = null;
@@ -91,51 +116,37 @@ class _HomeState extends State<Home> {
   }
 
   Future<void> analyze() async {
-    if (apiKey.isEmpty) {
-      setState(() => status = 'Add your API key in Settings, or tap "Try demo"');
+    if (source == AiSource.byok && apiKey.isEmpty) {
+      await settings();
       return;
     }
     setState(() {
       busy = true;
+      current = null;
       status = 'Analyzing…';
     });
+    final client = http.Client();
     try {
-      final b64 = base64Encode(await picked!.readAsBytes());
-      const prompt = 'You are a nutritionist. Analyze this food photo and estimate the nutrition of ONE serving. Output JSON only, no other text: '
-          '{"name":"dish name (English)","items":["ingredient1"],"kcal":number,"protein":grams,"carbs":grams,"fat":grams,"fiber":grams,"note":"one-sentence nutrition comment (English)"}'
-          'If the photo is not food, return {"error":"Not food"}.';
-      final r = await http.post(
-        Uri.parse('https://api.anthropic.com/v1/messages'),
-        headers: {'content-type': 'application/json', 'x-api-key': apiKey, 'anthropic-version': '2023-06-01'},
-        body: jsonEncode({
-          'model': model,
-          'max_tokens': 600,
-          'messages': [
-            {
-              'role': 'user',
-              'content': [
-                {'type': 'image', 'source': {'type': 'base64', 'media_type': 'image/jpeg', 'data': b64}},
-                {'type': 'text', 'text': prompt},
-              ]
-            }
-          ],
-        }),
-      );
-      if (r.statusCode != 200) throw 'API error ${r.statusCode}';
-      final text = (jsonDecode(utf8.decode(r.bodyBytes))['content'] as List).map((b) => b['text'] ?? '').join();
-      final m = RegExp(r'\{[\s\S]*\}').firstMatch(text);
-      if (m == null) throw 'Could not parse response';
-      final j = jsonDecode(m.group(0)!) as Map<String, dynamic>;
-      if (j['error'] != null) throw j['error'];
+      final result = await analyzePhoto(client, await picked!.readAsBytes(),
+        source: source, apiKey: source == AiSource.byok ? apiKey : '', model: aiModel,
+      ).timeout(const Duration(seconds: 60));
+      if (!mounted) return;
       setState(() {
-        current = j;
+        current = result;
         scale = 1;
         status = 'Done. Adjust the portion, then add to your log';
       });
-    } catch (e) {
-      setState(() => status = '$e');
+    } on AnalysisError catch (error) {
+      status = error.message;
+    } on TimeoutException {
+      status = 'Analysis timed out. Try again.';
+    } on http.ClientException {
+      status = 'Could not connect. Check your internet connection.';
+    } catch (_) {
+      status = 'Could not analyze this photo. Try another image.';
     } finally {
-      setState(() => busy = false);
+      client.close();
+      if (mounted) setState(() => busy = false);
     }
   }
 
@@ -171,6 +182,7 @@ class _HomeState extends State<Home> {
     if (t['kcal']! == 0) return (null, ['Log your first meal to get started!']);
     final e = {'p': t['protein']! * 4, 'c': t['carbs']! * 4, 'f': t['fat']! * 9};
     final sum = e.values.fold(0.0, (a, b) => a + b);
+    if (sum == 0) return (null, ['No macronutrients recorded yet.']);
     final range = {'p': [15.0, 25.0], 'c': [45.0, 60.0], 'f': [20.0, 35.0]};
     const names = {'p': 'Protein', 'c': 'Carbs', 'f': 'Fat'};
     double score = 100;
@@ -196,29 +208,95 @@ class _HomeState extends State<Home> {
   }
 
   Future<void> settings() async {
-    final kc = TextEditingController(text: apiKey);
-    final gc = TextEditingController(text: '$goal');
+    final form = GlobalKey<FormState>();
+    var selected = source;
+    var key = apiKey;
+    var model = aiModel;
+    var dailyGoal = goal;
     final ok = await showDialog<bool>(
       context: context,
-      builder: (_) => AlertDialog(
+      builder: (_) => StatefulBuilder(builder: (context, update) => AlertDialog(
         title: const Text('Settings'),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(controller: kc, obscureText: true, decoration: const InputDecoration(labelText: 'Anthropic API key (stored on this device only)')),
-          TextField(controller: gc, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Daily calorie goal (kcal)')),
-        ]),
+        scrollable: true,
+        content: Form(
+          key: form,
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            DropdownButtonFormField<AiSource>(
+              initialValue: selected, isExpanded: true,
+              decoration: const InputDecoration(labelText: 'AI source'),
+              items: const [
+                DropdownMenuItem(value: AiSource.backend, child: Text('Cloudflare AI')),
+                DropdownMenuItem(value: AiSource.byok, child: Text('Anthropic (BYOK)')),
+              ],
+              onChanged: (v) => update(() => selected = v!),
+            ),
+            const SizedBox(height: 12),
+            if (selected == AiSource.backend) ...[
+              const Text('Photos go to NutriSnap on Cloudflare. No API key needed.'),
+              if (key.isNotEmpty) TextButton(
+                onPressed: () => update(() => key = ''),
+                child: const Text('Forget saved Anthropic key'),
+              ),
+            ] else ...[
+              TextFormField(
+                key: const ValueKey('apiKey'), initialValue: key, obscureText: true,
+                autocorrect: false, enableSuggestions: false,
+                decoration: const InputDecoration(labelText: 'Anthropic API key'),
+                validator: (v) => (v ?? '').trim().isEmpty ? 'Enter a key or choose Cloudflare AI.' : null,
+                onChanged: (v) => key = v.trim(),
+              ),
+              TextFormField(
+                key: const ValueKey('model'), initialValue: model, autocorrect: false,
+                decoration: const InputDecoration(labelText: 'Anthropic model', hintText: defaultModel),
+                onChanged: (v) => model = v.trim(),
+              ),
+              const SizedBox(height: 8),
+              const Text('Photos go directly to Anthropic and use your account. Your key is stored securely on this device.'),
+            ],
+            TextFormField(
+              key: const ValueKey('goal'), initialValue: '$goal',
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(labelText: 'Daily calorie goal (kcal)'),
+              validator: (v) => (int.tryParse(v ?? '') ?? 0) > 0 ? null : 'Enter a positive number.',
+              onSaved: (v) => dailyGoal = int.parse(v!),
+            ),
+          ]),
+        ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Save')),
+          FilledButton(
+            onPressed: () {
+              if (!form.currentState!.validate()) return;
+              form.currentState!.save();
+              Navigator.pop(context, true);
+            },
+            child: const Text('Save'),
+          ),
         ],
-      ),
+      )),
     );
-    if (ok == true) {
-      apiKey = kc.text.trim();
-      goal = int.tryParse(gc.text) ?? 2000;
-      prefs.setString('key', apiKey);
-      prefs.setInt('goal', goal);
-      setState(() {});
+    if (ok != true || !mounted) return;
+    try {
+      if (key != apiKey) {
+        if (key.isEmpty) {
+          await keyStore.delete(key: 'anthropicKey');
+        } else {
+          await keyStore.write(key: 'anthropicKey', value: key);
+        }
+        await prefs.remove('key');
+      }
+      apiKey = key;
+      source = selected;
+      aiModel = model.isEmpty ? defaultModel : model;
+      goal = dailyGoal;
+      await prefs.setString('aiMode', source.name);
+      await prefs.setString('aiModel', aiModel);
+      await prefs.setInt('goal', goal);
+      status = '';
+    } catch (_) {
+      status = 'Could not save your AI settings. Please try again.';
     }
+    if (mounted) setState(() {});
   }
 
   @override
@@ -237,7 +315,7 @@ class _HomeState extends State<Home> {
         backgroundColor: green,
         foregroundColor: Colors.white,
         title: const Text('🍽️ NutriSnap'),
-        actions: [IconButton(onPressed: settings, icon: const Icon(Icons.settings))],
+        actions: [IconButton(onPressed: busy ? null : settings, tooltip: 'Settings', icon: const Icon(Icons.settings))],
       ),
       body: ListView(padding: const EdgeInsets.all(12), children: [
         card([
@@ -271,12 +349,20 @@ class _HomeState extends State<Home> {
         ]),
         card([
           const Text('Analyze a photo', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: busy ? null : settings,
+              icon: const Icon(Icons.tune, size: 18),
+              label: Text(source == AiSource.backend ? 'Cloudflare AI · No key needed' : 'Anthropic · Your key'),
+            ),
+          ),
           const SizedBox(height: 8),
           if (picked != null) ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.file(picked!, height: 220, width: double.infinity, fit: BoxFit.cover)),
           Wrap(spacing: 8, children: [
-            OutlinedButton.icon(onPressed: () => pick(ImageSource.camera), icon: const Icon(Icons.photo_camera), label: const Text('Camera')),
-            OutlinedButton.icon(onPressed: () => pick(ImageSource.gallery), icon: const Icon(Icons.photo_library), label: const Text('Gallery')),
-            TextButton(onPressed: demo, child: const Text('Try demo')),
+            OutlinedButton.icon(onPressed: busy ? null : () => pick(ImageSource.camera), icon: const Icon(Icons.photo_camera), label: const Text('Camera')),
+            OutlinedButton.icon(onPressed: busy ? null : () => pick(ImageSource.gallery), icon: const Icon(Icons.photo_library), label: const Text('Gallery')),
+            TextButton(onPressed: busy ? null : demo, child: const Text('Try demo')),
           ]),
           const SizedBox(height: 8),
           FilledButton(onPressed: picked == null || busy ? null : analyze, child: const Text('Analyze photo')),

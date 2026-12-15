@@ -1,6 +1,7 @@
-name = "nutrisnap"
+name = "nutrisnap-backend"
 main = "src/worker.js"
 compatibility_date = "2026-12-01"
+workers_dev = true
 
 [assets]
 directory = "./public"
@@ -11,3 +12,9 @@ run_worker_first = ["/api/*"]
 # Workers AI (no API key required)
 [ai]
 binding = "AI"
+
+# Bound anonymous photo analysis traffic per client at each Cloudflare location.
+[[ratelimits]]
+name = "ANALYSIS_LIMIT"
+namespace_id = "835109"
+simple = { limit = 12, period = 60 }

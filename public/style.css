@@ -27,7 +27,7 @@ header .ghost{color:#fff;border-color:#fff8;font-size:18px;padding:6px 10px}
 #status{margin-top:10px;font-size:14px;color:var(--mut)}#status.err{color:var(--p)}
 table{width:100%;border-collapse:collapse;font-size:14px;margin:8px 0}
 td,th{padding:7px 4px;border-bottom:1px solid var(--line);text-align:left}td:last-child,th:last-child{text-align:right}
-input[type=number],input[type=password],select{padding:8px;border:1px solid var(--line);border-radius:8px;font-size:15px;width:100%}
+input[type=number],input[type=password],input[type=text],select{padding:8px;border:1px solid var(--line);border-radius:8px;font-size:15px;width:100%}
 #r-scale{width:70px}.row select{width:auto}
 .note{font-size:13px;color:var(--mut)}
 .meals{list-style:none;margin:0;padding:0}
@@ -41,3 +41,9 @@ input[type=number],input[type=password],select{padding:8px;border:1px solid var(
 .week i{width:100%;background:var(--g);border-radius:6px 6px 0 0;min-height:2px}
 dialog{border:0;border-radius:16px;padding:20px;width:min(92vw,380px)}
 dialog label{display:block;margin:10px 0;font-size:14px}
+button.source{display:block;background:var(--g2);color:#175d3e;font-size:13px;font-weight:600;padding:7px 11px;margin:0 0 12px}
+button.source::after{content:" ›";font-size:15px}
+dialog h2{margin:0 0 14px;font-size:20px}
+dialog input,dialog select{margin-top:5px}
+dialog::backdrop{background:#102b2066}
+dialog .note{color:#455a4c;line-height:1.45}
