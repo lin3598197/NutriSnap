@@ -47,3 +47,6 @@ dialog h2{margin:0 0 14px;font-size:20px}
 dialog input,dialog select{margin-top:5px}
 dialog::backdrop{background:#102b2066}
 dialog .note{color:#455a4c;line-height:1.45}
+
+/* The key field is switched to type=password by app.js while Settings is open; this masks it otherwise. */
+.secret { -webkit-text-security: disc; text-security: disc; }

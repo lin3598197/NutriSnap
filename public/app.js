@@ -198,6 +198,7 @@ function openSettings() {
   $("s-format").value = s.format === "openai" ? "openai" : "anthropic";
   $("s-base").value = s.baseUrl || defaultBaseUrl;
   updateMode();
+  $("s-key").type = "password";
   $("dlg").showModal();
 }
 $("s-mode").addEventListener("change", updateMode);
@@ -206,7 +207,7 @@ $("s-base").addEventListener("input", () => $("s-base").setCustomValidity(""));
 $("btn-settings").addEventListener("click", openSettings);
 $("btn-source").addEventListener("click", openSettings);
 $("s-cancel").addEventListener("click", () => $("dlg").close());
-$("dlg").addEventListener("close", () => { $("s-key").value = ""; });
+$("dlg").addEventListener("close", () => { $("s-key").value = ""; $("s-key").type = "text"; });
 $("settings-form").addEventListener("submit", (event) => {
   const aiMode = $("s-mode").value;
   const key = $("s-key").value.trim();

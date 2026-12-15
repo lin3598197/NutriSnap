@@ -36,7 +36,7 @@
 
   <section class="card" id="analyze">
     <h2>Analyze a photo</h2>
-    <button class="source" id="btn-source" aria-haspopup="dialog">Cloudflare AI · No key needed</button>
+    <button class="source" id="btn-source" aria-haspopup="dialog">NutriSnap · No key needed</button>
     <label class="drop" id="drop">
       <input type="file" id="file" accept="image/*" capture="environment" hidden>
       <img id="preview" alt="" hidden>
@@ -81,7 +81,7 @@
     <div id="s-byok" hidden>
       <label>API format <select id="s-format"><option value="anthropic">Anthropic Messages</option><option value="openai">OpenAI-compatible</option></select></label>
       <label>Base URL <input type="url" id="s-base" placeholder="https://api.anthropic.com" spellcheck="false" autocomplete="off"></label>
-      <label>API key <input type="password" id="s-key" autocomplete="off"></label>
+      <label>API key <input type="text" id="s-key" class="secret" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
       <label>Model ID <input type="text" id="s-model" placeholder="claude-sonnet-5-5" spellcheck="false"></label>
       <p class="note">Your photo goes directly to this provider and uses your account. It must accept image input. Your key stays in this tab until you close it or switch back to NutriSnap.</p>
     </div>
