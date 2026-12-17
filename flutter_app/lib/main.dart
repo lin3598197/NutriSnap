@@ -37,11 +37,8 @@ ThemeData buildTheme(Brightness brightness, {bool christmas = false}) {
 }
 
 class NutriSnapApp extends StatefulWidget {
-  const NutriSnapApp({super.key, this.prefs, this.now});
+  const NutriSnapApp({super.key, this.prefs});
   final SharedPreferences? prefs;
-
-  /// Today's date for the seasonal default; tests set it, the app uses the device clock.
-  final DateTime? now;
   @override
   State<NutriSnapApp> createState() => _NutriSnapAppState();
 }
@@ -50,7 +47,7 @@ class _NutriSnapAppState extends State<NutriSnapApp> {
   SharedPreferences? prefs;
   AppLang lang = AppLang.en;
   ThemeMode themeMode = ThemeMode.system;
-  bool christmas = false;
+  bool christmas = true;
 
   @override
   void initState() {
@@ -75,7 +72,7 @@ class _NutriSnapAppState extends State<NutriSnapApp> {
     themeMode = savedTheme == 'dark'
         ? ThemeMode.dark
         : (savedTheme == 'light' ? ThemeMode.light : ThemeMode.system);
-    christmas = p.getBool('christmas') ?? isChristmasSeason(widget.now ?? DateTime.now());
+    christmas = p.getBool('christmas') ?? true;
   }
 
   void setChristmas(bool on) {
@@ -469,7 +466,7 @@ class _HomeState extends State<Home> {
       )),
     );
     if (ok != true || !mounted) return;
-    // Keep following the calendar unless the user actually changed the setting.
+    // Save only a real change, so untouched devices keep following the default.
     if (christmas != widget.christmas) widget.onChristmasChanged(christmas);
     try {
       if (key != apiKey) {

@@ -1,13 +1,13 @@
 // Christmas theme. Loaded as a blocking script in <head> so the page never flashes the wrong colors.
-// Until the user chooses in Settings, the theme is on during December (device date).
+// The theme is on by default; the user can turn it off in Settings.
 window.christmasTheme = {
   isOn() {
     let saved = null;
-    try { saved = localStorage.getItem("christmas"); } catch { /* storage blocked: follow the date */ }
-    return saved ? saved === "on" : new Date().getMonth() === 11;
+    try { saved = localStorage.getItem("christmas"); } catch { /* storage blocked: use the default */ }
+    return saved !== "off";
   },
   set(on) {
-    // Keep following the calendar unless the user actually changed the setting.
+    // Save only a real change, so untouched devices keep following the default.
     if (on !== this.isOn()) localStorage.setItem("christmas", on ? "on" : "off");
     this.apply();
   },

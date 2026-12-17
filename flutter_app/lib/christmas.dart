@@ -1,8 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-/// The Christmas theme is on by default during December, until the user chooses in Settings.
-bool isChristmasSeason(DateTime date) => date.month == DateTime.december;
-
 const christmasRed = Color(0xFFB3202C);
 
 ThemeData buildChristmasTheme(Brightness brightness) {
