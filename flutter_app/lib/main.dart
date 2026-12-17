@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'analysis.dart';
+import 'christmas.dart';
 import 'meal_backup.dart';
 import 'strings.dart';
 
@@ -22,15 +23,18 @@ Future<void> main() async {
   runApp(NutriSnapApp(prefs: await SharedPreferences.getInstance()));
 }
 
-ThemeData buildTheme(Brightness brightness) => ThemeData(
-      colorSchemeSeed: green,
-      brightness: brightness,
-      useMaterial3: true,
-      appBarTheme: AppBarTheme(
-        backgroundColor: brightness == Brightness.dark ? const Color(0xFF1E5C42) : green,
-        foregroundColor: Colors.white,
-      ),
-    );
+ThemeData buildTheme(Brightness brightness, {bool christmas = false}) {
+  if (christmas) return buildChristmasTheme(brightness);
+  return ThemeData(
+    colorSchemeSeed: green,
+    brightness: brightness,
+    useMaterial3: true,
+    appBarTheme: AppBarTheme(
+      backgroundColor: brightness == Brightness.dark ? const Color(0xFF1E5C42) : green,
+      foregroundColor: Colors.white,
+    ),
+  );
+}
 
 class NutriSnapApp extends StatefulWidget {
   const NutriSnapApp({super.key, this.prefs});
@@ -43,6 +47,7 @@ class _NutriSnapAppState extends State<NutriSnapApp> {
   SharedPreferences? prefs;
   AppLang lang = AppLang.en;
   ThemeMode themeMode = ThemeMode.system;
+  bool christmas = true;
 
   @override
   void initState() {
@@ -67,6 +72,12 @@ class _NutriSnapAppState extends State<NutriSnapApp> {
     themeMode = savedTheme == 'dark'
         ? ThemeMode.dark
         : (savedTheme == 'light' ? ThemeMode.light : ThemeMode.system);
+    christmas = p.getBool('christmas') ?? true;
+  }
+
+  void setChristmas(bool on) {
+    setState(() => christmas = on);
+    prefs?.setBool('christmas', on);
   }
 
   void toggleLang() {
@@ -86,12 +97,15 @@ class _NutriSnapAppState extends State<NutriSnapApp> {
   Widget build(BuildContext context) => MaterialApp(
         title: 'NutriSnap',
         debugShowCheckedModeBanner: false,
-        theme: buildTheme(Brightness.light),
-        darkTheme: buildTheme(Brightness.dark),
+        theme: buildTheme(Brightness.light, christmas: christmas),
+        darkTheme: buildTheme(Brightness.dark, christmas: christmas),
         themeMode: themeMode,
         home: prefs == null
             ? const Scaffold(body: Center(child: CircularProgressIndicator()))
-            : Home(lang: lang, onToggleLang: toggleLang, onToggleTheme: toggleTheme),
+            : Home(
+                lang: lang, onToggleLang: toggleLang, onToggleTheme: toggleTheme,
+                christmas: christmas, onChristmasChanged: setChristmas,
+              ),
       );
 }
 
@@ -109,10 +123,15 @@ String dayKey(DateTime d) =>
 double n(dynamic v) => (v as num).toDouble();
 
 class Home extends StatefulWidget {
-  const Home({super.key, required this.lang, required this.onToggleLang, required this.onToggleTheme});
+  const Home({
+    super.key, required this.lang, required this.onToggleLang, required this.onToggleTheme,
+    required this.christmas, required this.onChristmasChanged,
+  });
   final AppLang lang;
   final VoidCallback onToggleLang;
   final ValueChanged<bool> onToggleTheme;
+  final bool christmas;
+  final ValueChanged<bool> onChristmasChanged;
   @override
   State<Home> createState() => _HomeState();
 }
@@ -355,6 +374,7 @@ class _HomeState extends State<Home> {
     var url = baseUrl;
     var format = apiFormat;
     var dailyGoal = goal;
+    var christmas = widget.christmas;
     final ok = await showDialog<bool>(
       context: context,
       builder: (_) => StatefulBuilder(builder: (context, update) => AlertDialog(
@@ -425,6 +445,11 @@ class _HomeState extends State<Home> {
               validator: (v) => (int.tryParse(v ?? '') ?? 0) > 0 ? null : tr('Enter a positive number.'),
               onSaved: (v) => dailyGoal = int.parse(v!),
             ),
+            SwitchListTile(
+              key: const ValueKey('christmas'), contentPadding: EdgeInsets.zero,
+              title: Text('🎄 ${tr('Christmas theme')}'), value: christmas,
+              onChanged: (v) => update(() => christmas = v),
+            ),
           ]),
         ),
         actions: [
@@ -441,6 +466,8 @@ class _HomeState extends State<Home> {
       )),
     );
     if (ok != true || !mounted) return;
+    // Save only a real change, so untouched devices keep following the default.
+    if (christmas != widget.christmas) widget.onChristmasChanged(christmas);
     try {
       if (key != apiKey) {
         if (key.isEmpty) {
@@ -482,6 +509,7 @@ class _HomeState extends State<Home> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('🍽️ NutriSnap'),
+        flexibleSpace: widget.christmas ? const ChristmasLights() : null,
         actions: [
           // The button shows the language you would switch to.
           IconButton(

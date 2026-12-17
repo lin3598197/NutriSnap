@@ -50,3 +50,28 @@ dialog .note{color:#455a4c;line-height:1.45}
 
 /* The key field is switched to type=password by app.js while Settings is open; this masks it otherwise. */
 .secret { -webkit-text-security: disc; text-security: disc; }
+
+dialog label.check{display:flex;align-items:center;gap:8px}
+dialog label.check input{margin:0;width:18px;height:18px;accent-color:var(--btn,var(--g))}
+
+/* Christmas theme: theme.js adds .christmas to <html>. Green still means "on track" in bars and scores. */
+.christmas{--bg:#fbf5ec;--ink:#2b1d1a;--mut:#75635c;--g:#1f7a4d;--g2:#dcefe3;--line:#eee2d6;--btn:#b3202c}
+.christmas button:not(.ghost,.source,.meals button){background:var(--btn)}
+.christmas button.ghost{color:var(--btn);border-color:var(--btn)}
+.christmas header{position:relative;overflow:hidden;padding-bottom:30px;background:linear-gradient(160deg,#c32935,#8f1522)}
+.christmas header>*{position:relative;z-index:1}
+.christmas header .ghost{color:#fff;border-color:#fff8}
+/* Falling snow */
+.christmas header::before{content:"";position:absolute;inset:-120px 0 0;pointer-events:none;
+  background:radial-gradient(circle at 20px 30px,#fffc 2px,#fff0 3px),radial-gradient(circle at 90px 80px,#fff9 1.5px,#fff0 2.5px),radial-gradient(circle at 60px 105px,#fffa 2.5px,#fff0 3.5px),radial-gradient(circle at 110px 15px,#fff8 1px,#fff0 2px);
+  background-size:120px 120px;animation:snow 9s linear infinite}
+/* String of lights */
+.christmas header::after{content:"";position:absolute;left:0;right:0;bottom:6px;height:14px;pointer-events:none;
+  background:radial-gradient(circle at 12px 8px,#ffd166 4px,#ffd16600 5px),radial-gradient(circle at 36px 8px,#7fe0a8 4px,#7fe0a800 5px),radial-gradient(circle at 60px 8px,#fff 4px,#fff0 5px),radial-gradient(circle at 84px 8px,#8ecbff 4px,#8ecbff00 5px),linear-gradient(#0d3b26,#0d3b26) 0 2px/100% 2px no-repeat;
+  background-size:96px 14px,96px 14px,96px 14px,96px 14px,100% 2px;animation:twinkle 2.4s ease-in-out infinite}
+.christmas .bar i#kcal-bar{background-image:repeating-linear-gradient(45deg,#fff0 0 8px,#fff5 8px 16px)}
+.christmas .drop{background:#fffdf9}
+.christmas dialog::backdrop{background:#3a0d1266}
+@keyframes snow{to{transform:translateY(120px)}}
+@keyframes twinkle{50%{opacity:.65}}
+@media (prefers-reduced-motion:reduce){.christmas header::before,.christmas header::after{animation:none}}
