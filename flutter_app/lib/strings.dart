@@ -86,6 +86,7 @@ const zhStrings = <String, String>{
   'Photos go directly to this provider and use your account. The model must accept image input. Your key is stored securely on this device.':
       '照片會直接傳給這個服務,並使用你自己的帳號額度。模型必須支援圖片輸入。金鑰會安全地儲存在這台裝置上。',
   'Daily calorie goal (kcal)': '每日熱量目標(kcal)',
+  'Christmas theme': '聖誕主題',
   'Enter a positive number.': '請輸入大於 0 的數字。',
   'Enter a key or choose NutriSnap.': '請輸入金鑰,或改選 NutriSnap。',
   'Cancel': '取消',

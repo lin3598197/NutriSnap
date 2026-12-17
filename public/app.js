@@ -212,6 +212,7 @@ function openSettings() {
   $("s-model").value = s.model || defaultModel;
   $("s-format").value = s.format === "openai" ? "openai" : "anthropic";
   $("s-base").value = s.baseUrl || defaultBaseUrl;
+  $("s-christmas").checked = window.christmasTheme.isOn();
   updateMode();
   $("s-key").type = "password";
   $("dlg").showModal();
@@ -247,10 +248,12 @@ $("settings-form").addEventListener("submit", (event) => {
     kcal: +$("s-kcal").value, aiMode, format, baseUrl: baseUrl || defaultBaseUrl,
     model: $("s-model").value.trim() || defaultModel,
   });
+  window.christmasTheme.set($("s-christmas").checked);
   setStatus("");
   render();
 });
 window.addEventListener("storage", (event) => {
+  if (event.key === "christmas") window.christmasTheme.apply();
   if (event.key === "settings") {
     if (getSettings().aiMode !== "byok") sessionStorage.removeItem("anthropicKey");
     render();

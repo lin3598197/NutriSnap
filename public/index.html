@@ -6,7 +6,8 @@
 <title>NutriSnap | Photo food analysis & nutrition log</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="referrer" content="no-referrer">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=5">
+<script src="theme.js?v=5"></script>
 </head>
 <body>
 <header>
@@ -80,10 +81,11 @@
     <p id="s-backend" class="note">NutriSnap sends your photo to its server, which asks Claude to estimate the nutrition.</p>
     <div id="s-byok" hidden></div>
     <label>Daily calorie goal (kcal) <input type="number" id="s-kcal" min="800" max="5000" step="50" required></label>
+    <label class="check"><input type="checkbox" id="s-christmas"> 🎄 Christmas theme</label>
     <div class="row"><button value="save" id="s-save">Save</button><button type="button" id="s-cancel" class="ghost">Cancel</button></div>
   </form>
 </dialog>
 
-<script type="module" src="app.js?v=4"></script>
+<script type="module" src="app.js?v=5"></script>
 </body>
 </html>
